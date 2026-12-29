@@ -17,15 +17,16 @@ in `features/`, the Playwright configs, or CI changed.
 
 | Suite | Tests | Proven | Skipped |
 | --- | --- | --- | --- |
-| studio | 261 | 255 | 6 |
+| studio | 261 | 256 | 5 |
 | docs guides | 1, plus 2 for each page | 9 (4 pages) | 0 |
 | docs local smoke | 5 | 5 | 0 |
 | kb | 8 | 8 | 0 |
 | www | 1, plus 1 for each page | 4 (3 pages) | 0 |
 
 Proven means three passes in a row, without retries. The Studio tests ran in self-hosted mode, the
-mode CI uses, split over 95 sandboxes with one worker each. A full run on one 8 vCPU machine
-with 3 workers also passed: 255 passed, 6 skipped, 7m 0s.
+mode CI uses, split over 95 sandboxes with one worker each.
+The `assistant` test needs `OPENAI_API_KEY`, so it ran separately, with the key set for Studio and the runner. A full run on one 8 vCPU machine
+with 3 workers without that key also passed: 255 passed, 6 skipped, 7m 0s.
 
 The Playwright suite on the same machine, without retries: 254 passed, 2 failed, 6 skipped, 9m 0s. That
 count includes its setup test. The failures were `FK selector allows and creates a relation between two
@@ -41,7 +42,6 @@ These are ported with the same skip conditions as the source, and have never run
 - `sql-editor`: snippet favourite, share with team, folders, other snippet actions. They can't run in the
   source either: the `SQL Editor` group skips in platform mode, and each of the four skips in self-hosted mode.
 - `auth-users`: provider enabled status (platform only)
-- `assistant`: needs `OPENAI_API_KEY`
 
 Platform mode (`IS_PLATFORM=true`) needs a Supabase account and was not run at all. The Playwright
 setup project that signs in and creates a project (`features/_global.setup.ts`) is not ported.
