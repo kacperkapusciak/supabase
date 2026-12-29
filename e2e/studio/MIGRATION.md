@@ -30,6 +30,9 @@ split over 95 sandboxes with one worker each.
 The one exception is the `assistant` test: it needs `OPENAI_API_KEY` and was last proven on e2e 0.26.1. On the
 nightly it is ported and type-checked, but has not run.
 
+In 36 more full runs, with 3 workers and no retries, three tests failed once each: `table-editor-key-saves` (self-referencing
+foreign key), `database` (triggers CRUD) and `rls-policies` (UPDATE policy). They were not investigated.
+
 Planted defect (on 0.26.1): with masking removed from `DefaultFormatter.tsx`, both suites failed the same two
 tests in `table-editor-sensitive-data`.
 
