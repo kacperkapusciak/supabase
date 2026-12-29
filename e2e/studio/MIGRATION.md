@@ -23,16 +23,14 @@ in `features/`, the Playwright configs, or CI changed.
 | kb | 8 | 8 | 0 |
 | www | 1, plus 1 for each page | 4 (3 pages) | 0 |
 
-Proven means three passes in a row, without retries. The Studio tests ran in self-hosted mode, the
-mode CI uses, split over 95 sandboxes with one worker each.
-The `assistant` test needs `OPENAI_API_KEY`, so it ran separately, with the key set for Studio and the runner. A full run on one 8 vCPU machine
-with 3 workers without that key also passed: 255 passed, 6 skipped, 7m 0s.
+Proven means three passes in a row, without retries, on e2e 0.27.0-nightly-20261228093446 and
+@e2e-dev/web 0.18.0-nightly-20261228093446. The Studio tests ran in self-hosted mode, the mode CI uses,
+split over 95 sandboxes with one worker each.
 
-The Playwright suite on the same machine, without retries: 254 passed, 2 failed, 6 skipped, 9m 0s. That
-count includes its setup test. The failures were `FK selector allows and creates a relation between two
-matching array columns` (one 2-minute timeout) and `can create a folder` (bucket cleanup). Both pass here.
+The one exception is the `assistant` test: it needs `OPENAI_API_KEY` and was last proven on e2e 0.26.1. On the
+nightly it is ported and type-checked, but has not run.
 
-Planted defect: with masking removed from `DefaultFormatter.tsx`, both suites failed the same two
+Planted defect (on 0.26.1): with masking removed from `DefaultFormatter.tsx`, both suites failed the same two
 tests in `table-editor-sensitive-data`.
 
 ## Not proven
@@ -67,8 +65,17 @@ setup project that signs in and creates a project (`features/_global.setup.ts`) 
 - The file lock around `create extension` is a Postgres advisory lock (`tests/support/extensions.ts`).
 - Fixed sleeps are gone, except in `filter-bar` (proves that no request fires) and in the
   SQL editor code that never runs.
-- Two races in the source are fixed in the port: `table-editor-sensitive-data` started waiting for the grid
+- Races in the source are fixed in the port: `table-editor-sensitive-data` started waiting for the grid
   response after the click that triggers it, and `database-webhooks` could match the toast of the
-  first update when checking the second.
+  first update when checking the second. `createFolder` waits for the placeholder upload, which could
+  land while the test's cleanup emptied the bucket. The SQL editor test waits for the editor to take focus back.
+- `wrappers` waits for a closing select to take focus back before the next `fill`. e2e 0.27 fails a `fill` when
+  the app moves focus during it.
 - e2e doesn't read password fields through a locator, so the role test reads the length of the value from the page.
 - Expected Monaco text has a space at line breaks: e2e separates block elements when it reads text.
+
+## The nightly
+
+`pnpm-workspace.yaml` has a 72-hour `minimumReleaseAge`. `e2e` and `@e2e-dev/*` are on its exclude list, so the
+nightly can install. Remove them after moving to a stable 0.27. Install its browser with
+`npx @e2e-dev/web install chromium --with-deps`: it doesn't use Playwright's.
