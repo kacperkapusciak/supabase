@@ -125,7 +125,7 @@ test.describe('Cron Jobs', () => {
         await screen.getByRole('button', 'Every minute', { exact: false }).click()
 
         // Fill in the SQL command using the Monaco editor
-        await browser.locator('.monaco-editor').click()
+        await browser.locator('[role="code"]').click()
         await screen.getByRole('textbox', /Editor content/).fill("SELECT 'test';")
 
         // Save the job

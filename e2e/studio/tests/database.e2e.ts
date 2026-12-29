@@ -880,10 +880,17 @@ test.describe('Database', () => {
       await screen.getByRole('switch').nth(2).click()
 
       // the password field only shows once login is enabled
-      const passwordInput = screen.getByLabel('Password')
-      await expect(passwordInput).toHaveValue('')
+      await expect(screen.getByLabel('Password')).toBeVisible()
+      // e2e never reads a password field through a locator, so read only its length from the page
+      const passwordLength = () =>
+        browser.evaluate(
+          () => document.querySelector<HTMLInputElement>('input[name="password"]')!.value.length
+        )
+      expect(await passwordLength()).toBe(0)
       await screen.getByRole('button', 'Generate a password', { exact: false }).click()
-      await expect(passwordInput, 'Generated password should fill the field').not.toHaveValue('')
+      await expect
+        .poll(passwordLength, { message: 'Generated password should fill the field' })
+        .toBeGreaterThan(0)
       await expect(screen.getByText('Password generated', { exact: false })).toBeAttached()
 
       await screen.getByRole('button', 'Save', { exact: false }).click()
@@ -1268,7 +1275,7 @@ test.describe('Database Functions', () => {
     const editor = browser.locator('.view-lines')
     await editor.click()
     await browser.keyboard.type(`BEGIN\nEND;`)
-    await expect(browser.locator('.view-lines')).toHaveText(`BEGINEND;`)
+    await expect(browser.locator('.view-lines')).toHaveText(`BEGIN END;`)
     const functionCreateWait = createApiResponseWaiter(
       browser,
       'pg-meta',

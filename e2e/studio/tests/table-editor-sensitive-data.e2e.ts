@@ -38,9 +38,10 @@ const setupSensitiveFixture = async () => {
 
 const goToTable = async ({ screen, browser }: Web, ref: string, tableName: string) => {
   await browser.goto(`/project/${ref}/editor?schema=public`)
+  const gridDataPromise = waitForGridDataToLoad(browser, ref)
   await screen.getByRole('button', `View ${tableName}`).click()
   await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
-  await waitForGridDataToLoad(browser, ref)
+  await gridDataPromise
 }
 
 const openColumnMenu = async (screen: Screen, colName: string) => {

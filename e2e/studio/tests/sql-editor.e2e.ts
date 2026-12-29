@@ -74,6 +74,9 @@ test.describe(
     test.beforeEach(async ({ browser, ref }) => {
       test.setTimeout(60000)
 
+      // Reloading to discard an unsaved snippet opens a beforeunload dialog
+      await browser.onDialog('accept')
+
       // intercept AI title generation to prevent flaky tests
       await browser.route('**/dashboard/api/ai/sql/title-v2', async (route) => {
         await route.abort()
