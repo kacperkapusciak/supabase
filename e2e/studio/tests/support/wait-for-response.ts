@@ -1,5 +1,5 @@
 import { setTimeout } from 'node:timers/promises'
-import type { Browser } from '@e2e-dev/web'
+import type { Browser, PageResponse } from '@e2e-dev/web'
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -29,9 +29,9 @@ function buildUrlMatcher(basePath: string, ref: string, action: string, method?:
   const trimmedActionPath = actionPath.replace(/^\/+/, '')
   const expectedSearchParams = new URLSearchParams(actionQuery ?? '')
 
-  return (response: any) => {
-    const url = new URL(response.url())
-    const requestMethod = response.request().method()
+  return (response: PageResponse) => {
+    const url = new URL(response.url)
+    const requestMethod = response.request.method
 
     // Must include base path and one of the ref alternatives
     const hasBasePath = url.pathname.includes(`/${trimmedBasePath}/`)
