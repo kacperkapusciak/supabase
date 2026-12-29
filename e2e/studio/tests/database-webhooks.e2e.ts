@@ -214,6 +214,10 @@ test.describe('Database Webhooks', () => {
         timeout: 10000,
       })
 
+      // The second update shows the same toast, so clear the first one before it
+      await dismissToastsIfAny(screen)
+      await expect(browser.locator('[data-sonner-toast]')).toHaveCount(0)
+
       await openWebhookEditor({ screen, browser }, hook)
       await expect(
         screen.getByPlaceholder('http://api.com/path/resource', { exact: false })
@@ -224,10 +228,6 @@ test.describe('Database Webhooks', () => {
       await expect(screen.getByPlaceholder('Header value', { exact: false }).last()).toHaveValue(
         headerValue
       )
-
-      // The second update shows the same toast, so clear the first one before it
-      await dismissToastsIfAny(screen)
-      await expect(browser.locator('[data-sonner-toast]')).toHaveCount(0)
 
       const urlInput = screen.getByPlaceholder('http://api.com/path/resource', { exact: false })
       await urlInput.clear()
