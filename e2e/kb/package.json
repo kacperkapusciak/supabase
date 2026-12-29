@@ -4,12 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "e2e:kb": "playwright test"
+    "e2e:kb": "playwright test",
+    "e2e:sdk": "e2e run"
   },
   "dependencies": {
     "@playwright/test": "^1.65.1"
   },
   "devDependencies": {
-    "@types/node": "catalog:"
+    "@e2e-dev/web": "^0.17.2",
+    "@types/node": "catalog:",
+    "e2e": "^0.26.1"
   }
 }

@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "e2e": "playwright test",
-    "e2e:ui": "playwright test --ui"
+    "e2e:ui": "playwright test --ui",
+    "e2e:sdk": "e2e run"
   },
   "keywords": [],
   "author": "",
@@ -19,8 +20,10 @@
     "otpauth": "^9.4.1"
   },
   "devDependencies": {
+    "@e2e-dev/web": "^0.17.2",
     "@faker-js/faker": "^10.6.0",
     "api-types": "workspace:*",
+    "e2e": "^0.26.1",
     "tsx": "catalog:"
   }
 }

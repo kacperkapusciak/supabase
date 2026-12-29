@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "e2e:www": "node --experimental-strip-types scripts/run-e2e-www.ts",
-    "e2e:www:all": "node --experimental-strip-types scripts/run-e2e-www.ts --all"
+    "e2e:www:all": "node --experimental-strip-types scripts/run-e2e-www.ts --all",
+    "e2e:sdk": "e2e run --max-failures 3"
   },
   "dependencies": {
     "@playwright/test": "^1.65.1",
@@ -13,7 +14,9 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
+    "@e2e-dev/web": "^0.17.2",
     "@types/node": "catalog:",
-    "axe-core": "^4.12.1"
+    "axe-core": "^4.12.1",
+    "e2e": "^0.26.1"
   }
 }

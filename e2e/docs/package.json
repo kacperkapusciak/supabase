@@ -8,9 +8,11 @@
     "e2e:docs:all": "node --experimental-strip-types scripts/run-e2e-docs.ts --all",
     "e2e:docs:a11y": "node --experimental-strip-types scripts/run-e2e-docs.ts --grep @a11y",
     "e2e:ui": "node --experimental-strip-types scripts/run-e2e-docs.ts --ui",
-    "e2e:docs:local-smoke": "playwright test --config=playwright.local-smoke.config.ts",
+    "e2e:docs:local-smoke": "playwright test --config=playwright.local-smoke.config.ts --max-failures 3",
     "test": "node --test --experimental-strip-types 'utils/*.test.ts'",
-    "resolve-docs-scope": "node --experimental-strip-types scripts/resolve-docs-scope.ts"
+    "resolve-docs-scope": "node --experimental-strip-types scripts/resolve-docs-scope.ts",
+    "e2e:sdk": "e2e run",
+    "e2e:sdk:local-smoke": "e2e run --config e2e.local-smoke.config.ts --max-failures 3"
   },
   "dependencies": {
     "@playwright/test": "^1.65.1",
@@ -18,7 +20,9 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
+    "@e2e-dev/web": "^0.17.2",
     "@types/node": "catalog:",
-    "axe-core": "^4.12.1"
+    "axe-core": "^4.12.1",
+    "e2e": "^0.26.1"
   }
 }
