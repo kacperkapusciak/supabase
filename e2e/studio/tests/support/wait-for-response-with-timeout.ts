@@ -1,7 +1,5 @@
 import type { Browser, PageResponse } from '@e2e-dev/web'
 
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-
 /**
  * Waits for a API response for a specific endpoint before continuing the test. If no api response we still continue with the test.
  * @param browser - the browser

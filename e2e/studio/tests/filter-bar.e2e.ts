@@ -16,7 +16,7 @@ import {
 } from './support/filter-bar-helpers.ts'
 import { test } from './support/test.ts'
 import { toUrl } from '../utils/to-url.js'
-import { createApiResponseWaiter, waitForTableToLoad } from './support/wait-for-response.ts'
+import { createApiResponseWaiter } from './support/wait-for-response.ts'
 import { recordRequests } from './support/record-requests.ts'
 
 const setCursor = (browser: Browser, position: number) =>

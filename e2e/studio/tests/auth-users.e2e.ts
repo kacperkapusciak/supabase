@@ -2,7 +2,6 @@ import { expect } from 'e2e'
 
 import { createUserViaUI, deleteUserViaUI, navigateToAuthUsers } from './support/auth-helpers.ts'
 import { test } from './support/test.ts'
-import { waitForApiResponse } from './support/wait-for-response.ts'
 
 test.describe('auth users list refresh', () => {
   test.beforeEach(async ({ screen, browser, ref }) => {

@@ -39,20 +39,18 @@ test('user details support copying fields and raw JSON with mouse and keyboard',
     await browser.keyboard.press('Escape')
     await expect(rawPanel, 'Escape should close the user details panel').not.toBeVisible()
   } finally {
-    {
-      await navigateToAuthUsers({ screen, browser }, ref)
-      const loadedUsers = screen
-        .getByRole('gridcell')
-        .first()
-        .or(screen.getByText('No users in your project'))
-      await expect(
-        loadedUsers,
-        'Cleanup should wait for users or the loaded empty state'
-      ).toBeVisible()
-      const userRow = screen.getByRole('row').filter({ hasText: email })
-      if ((await userRow.count()) > 0) {
-        await deleteUserViaUI({ screen, browser }, ref, email)
-      }
+    await navigateToAuthUsers({ screen, browser }, ref)
+    const loadedUsers = screen
+      .getByRole('gridcell')
+      .first()
+      .or(screen.getByText('No users in your project'))
+    await expect(
+      loadedUsers,
+      'Cleanup should wait for users or the loaded empty state'
+    ).toBeVisible()
+    const userRow = screen.getByRole('row').filter({ hasText: email })
+    if ((await userRow.count()) > 0) {
+      await deleteUserViaUI({ screen, browser }, ref, email)
     }
   }
 })
