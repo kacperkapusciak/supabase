@@ -2,6 +2,7 @@ import { expect, type Screen } from 'e2e'
 import type { Web } from './support/test.ts'
 
 import { createTable, dropTable } from '../utils/db/index.js'
+import { dismissToastsIfAny } from './support/dismiss-toast.ts'
 import { uniqueId, test } from './support/test.ts'
 
 const ensureWebhooksEnabled = async ({ screen, browser }: Web, ref: string) => {
@@ -223,6 +224,10 @@ test.describe('Database Webhooks', () => {
       await expect(screen.getByPlaceholder('Header value', { exact: false }).last()).toHaveValue(
         headerValue
       )
+
+      // The second update shows the same toast, so clear the first one before it
+      await dismissToastsIfAny(screen)
+      await expect(browser.locator('[data-sonner-toast]')).toHaveCount(0)
 
       const urlInput = screen.getByPlaceholder('http://api.com/path/resource', { exact: false })
       await urlInput.clear()
