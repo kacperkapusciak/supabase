@@ -105,6 +105,7 @@ export async function waitForGridDataToLoad(browser: Browser, ref: string) {
 }
 
 export async function waitForDatabaseToLoad(browser: Browser, ref: string, schema?: string) {
+  const databaseSchema = schema || 'public'
   return await waitForApiResponse(
     browser,
     'pg-meta',
