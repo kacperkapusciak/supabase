@@ -85,6 +85,8 @@ test.describe('Stripe', { serial: env.IS_PLATFORM }, () => {
     await screen.getByRole('button', 'Add foreign table', { exact: false }).click()
     await screen.getByRole('combobox').click()
     await screen.getByRole('option', 'Accounts List of accounts on', { exact: false }).click()
+    // The closing select takes focus back, which would interrupt the next fill
+    await expect(screen.getByRole('combobox').first()).toBeFocused()
     await screen.getByRole('textbox', 'Table name', { exact: false }).fill(tableName)
     await screen.getByRole('button', 'Save', { exact: false }).click()
     await screen.getByRole('button', 'Create wrapper', { exact: false }).click()
@@ -133,6 +135,8 @@ test.describe('S3 Wrapper', { serial: env.IS_PLATFORM }, () => {
     await screen.getByRole('button', 'Add foreign table', { exact: false }).click()
     await screen.getByRole('combobox').click()
     await screen.getByRole('option', 'S3 File', { exact: false }).click()
+    // The closing select takes focus back, which would interrupt the next fill
+    await expect(screen.getByRole('combobox').first()).toBeFocused()
     await screen.getByRole('textbox', 'Table name', { exact: false }).fill(tableName)
     await screen.getByRole('textbox', 'URI', { exact: false }).fill('s3://bucket/s3_table.csv')
     await screen.getByRole('button', 'Add column', { exact: false }).click()

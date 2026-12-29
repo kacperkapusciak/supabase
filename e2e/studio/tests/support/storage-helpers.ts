@@ -161,7 +161,14 @@ export const createFolder = async ({ screen, context }: Web, folderName: string)
   const nameInput = getStorageRowNameInput(context)
   await expect(nameInput, 'Folder name input should be visible').toBeVisible()
   await nameInput.fill(folderName)
+  // The folder shows up in the list before its placeholder file is uploaded
+  const uploadPromise = context.waitForResponse(
+    (response) =>
+      response.request.method === 'POST' &&
+      response.url.includes(`${encodeURIComponent(folderName)}/.emptyFolderPlaceholder`)
+  )
   await nameInput.press('Enter')
+  await uploadPromise
 
   // Wait for folder to appear in the list
   await expect(

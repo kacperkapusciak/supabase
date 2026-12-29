@@ -542,6 +542,9 @@ test.describe(
           'Running the whole editor should highlight the error line'
         ).toHaveText(typoQuery)
 
+        // The editor takes focus back a moment after a run
+        await expect(screen.getByRole('textbox', 'Editor content', { exact: false })).toBeFocused()
+
         // Select lines 2-4; the error is now reported as LINE 2 of the selection
         await screen.keyboard.press('ControlOrMeta+Home')
         await screen.keyboard.press('ArrowDown')
