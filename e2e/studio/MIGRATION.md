@@ -38,7 +38,8 @@ tests in `table-editor-sensitive-data`.
 
 These are ported with the same skip conditions as the source, and have never run:
 
-- `sql-editor`: snippet favourite, share with team, folders, other snippet actions (platform only)
+- `sql-editor`: snippet favourite, share with team, folders, other snippet actions. They can't run in the
+  source either: the `SQL Editor` group skips in platform mode, and each of the four skips in self-hosted mode.
 - `auth-users`: provider enabled status (platform only)
 - `assistant`: needs `OPENAI_API_KEY`
 
@@ -64,8 +65,8 @@ setup project that signs in and creates a project (`features/_global.setup.ts`) 
   self-hosted.
 - The SQL editor tests shared one page. Each now gets its own browser context.
 - The file lock around `create extension` is a Postgres advisory lock (`tests/support/extensions.ts`).
-- Fixed sleeps are gone, except in `filter-bar` (proves that no request fires) and in the unproven
-  platform-only SQL editor code.
+- Fixed sleeps are gone, except in `filter-bar` (proves that no request fires) and in the
+  SQL editor code that never runs.
 - Two races in the source are fixed in the port: `table-editor-sensitive-data` started waiting for the grid
   response after the click that triggers it, and `database-webhooks` could match the toast of the
   first update when checking the second.
