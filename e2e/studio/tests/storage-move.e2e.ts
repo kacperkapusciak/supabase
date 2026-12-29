@@ -17,25 +17,25 @@ const bucketNamePrefix = 'pw_move'
  * the file can run in parallel with the rest of the suite.
  */
 const setUpBucket = async (
-  { screen, browser }: Web,
+  { screen, context }: Web,
   ref: string,
   bucketName: string,
   objectPaths: string[]
 ) => {
   await deleteBucketViaApi(bucketName)
   await seedBucket(bucketName, objectPaths)
-  await navigateToStorageFiles(browser, ref)
-  await navigateToBucket({ screen, browser }, ref, bucketName)
+  await navigateToStorageFiles(context, ref)
+  await navigateToBucket({ screen, context }, ref, bucketName)
 }
 
 test.describe('Storage move file', () => {
-  test('moves a file into a folder picked from the explorer', async ({ screen, browser, ref }) => {
+  test('moves a file into a folder picked from the explorer', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_basic`
     const fileName = 'move-me.txt'
 
-    await setUpBucket({ screen, browser }, ref, bucketName, [fileName, 'docs/seed.txt'])
+    await setUpBucket({ screen, context }, ref, bucketName, [fileName, 'docs/seed.txt'])
 
-    const dialog = await openMoveDialog({ screen, browser }, fileName)
+    const dialog = await openMoveDialog({ screen, context }, fileName)
     const folderList = dialog.getByTestId('folder-picker-list')
 
     // The destination starts at the bucket root, so the file is already there
@@ -51,37 +51,37 @@ test.describe('Storage move file', () => {
       'Destination should follow the folder that was opened'
     ).toBeVisible()
 
-    await confirmMove({ screen, browser }, ref, 'docs')
+    await confirmMove({ screen, context }, ref, 'docs')
 
     await expect(
       screen.getByText(/Successfully moved/),
       'A success toast should confirm the move'
     ).toBeVisible()
     await expect(
-      browser.locator(`[title*="${fileName}" i]`),
+      screen.locator(`[title*="${fileName}" i]`),
       'File should no longer sit at the bucket root'
     ).not.toBeVisible()
 
     // Open the destination folder and confirm the file landed there
-    await browser.locator('[title*="docs" i]').click()
+    await screen.locator('[title*="docs" i]').click()
     await expect(
-      browser.locator(`[title*="${fileName}" i]`),
+      screen.locator(`[title*="${fileName}" i]`),
       'File should be inside the destination folder'
     ).toBeVisible()
   })
 
-  test('offers folders only, never files, as destinations', async ({ screen, browser, ref }) => {
+  test('offers folders only, never files, as destinations', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_folders_only`
     const fileName = 'picker-source.txt'
     const siblingFileName = 'sibling.txt'
 
-    await setUpBucket({ screen, browser }, ref, bucketName, [
+    await setUpBucket({ screen, context }, ref, bucketName, [
       fileName,
       siblingFileName,
       'docs/seed.txt',
     ])
 
-    const dialog = await openMoveDialog({ screen, browser }, fileName)
+    const dialog = await openMoveDialog({ screen, context }, fileName)
     const folderList = dialog.getByTestId('folder-picker-list')
 
     await expect(
@@ -100,15 +100,15 @@ test.describe('Storage move file', () => {
 
   test('blocks confirming a move into the folder the file already sits in', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const bucketName = `${bucketNamePrefix}_same_folder`
     const fileName = 'already-here.txt'
 
-    await setUpBucket({ screen, browser }, ref, bucketName, [fileName, 'docs/seed.txt'])
+    await setUpBucket({ screen, context }, ref, bucketName, [fileName, 'docs/seed.txt'])
 
-    await openMoveDialog({ screen, browser }, fileName)
+    await openMoveDialog({ screen, context }, fileName)
 
     // The picker opens at the bucket root, which is where the file already is
     await expect(
@@ -117,13 +117,13 @@ test.describe('Storage move file', () => {
     ).toHaveAttribute('aria-disabled', 'true')
   })
 
-  test('finds a nested folder by search and moves into it', async ({ screen, browser, ref }) => {
+  test('finds a nested folder by search and moves into it', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_search`
     const fileName = 'needs-filing.txt'
 
-    await setUpBucket({ screen, browser }, ref, bucketName, [fileName, 'reports/2024/q1/seed.txt'])
+    await setUpBucket({ screen, context }, ref, bucketName, [fileName, 'reports/2024/q1/seed.txt'])
 
-    const dialog = await openMoveDialog({ screen, browser }, fileName)
+    const dialog = await openMoveDialog({ screen, context }, fileName)
     const folderList = dialog.getByTestId('folder-picker-list')
 
     await dialog.getByPlaceholder(`Search folders in ${bucketName}...`, { exact: false }).fill('q1')
@@ -138,25 +138,25 @@ test.describe('Storage move file', () => {
       'Picking a search result should set it as the destination'
     ).toBeVisible()
 
-    await confirmMove({ screen, browser }, ref, 'q1')
+    await confirmMove({ screen, context }, ref, 'q1')
 
     await expect(
       screen.getByText(/Successfully moved/),
       'A success toast should confirm the move'
     ).toBeVisible()
     await expect(
-      browser.locator(`[title*="${fileName}" i]`),
+      screen.locator(`[title*="${fileName}" i]`),
       'File should no longer sit at the bucket root'
     ).not.toBeVisible()
   })
 
-  test('reports when a search matches no folders', async ({ screen, browser, ref }) => {
+  test('reports when a search matches no folders', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_no_results`
     const fileName = 'stays-put.txt'
 
-    await setUpBucket({ screen, browser }, ref, bucketName, [fileName, 'docs/seed.txt'])
+    await setUpBucket({ screen, context }, ref, bucketName, [fileName, 'docs/seed.txt'])
 
-    const dialog = await openMoveDialog({ screen, browser }, fileName)
+    const dialog = await openMoveDialog({ screen, context }, fileName)
     const folderList = dialog.getByTestId('folder-picker-list')
 
     await dialog
@@ -171,15 +171,15 @@ test.describe('Storage move file', () => {
 
   test('collapses the middle of a deep path into a breadcrumb dropdown', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const bucketName = `${bucketNamePrefix}_breadcrumb`
     const fileName = 'deep-move.txt'
 
-    await setUpBucket({ screen, browser }, ref, bucketName, [fileName, 'alpha/beta/gamma/seed.txt'])
+    await setUpBucket({ screen, context }, ref, bucketName, [fileName, 'alpha/beta/gamma/seed.txt'])
 
-    const dialog = await openMoveDialog({ screen, browser }, fileName)
+    const dialog = await openMoveDialog({ screen, context }, fileName)
     const folderList = dialog.getByTestId('folder-picker-list')
 
     await folderList.getByRole('button', 'alpha', { exact: false }).click()
@@ -219,13 +219,13 @@ test.describe('Storage move file', () => {
     ).toBeVisible()
   })
 
-  test('walks back up the path with the up-one-level button', async ({ screen, browser, ref }) => {
+  test('walks back up the path with the up-one-level button', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_up_level`
     const fileName = 'up-level.txt'
 
-    await setUpBucket({ screen, browser }, ref, bucketName, [fileName, 'outer/inner/seed.txt'])
+    await setUpBucket({ screen, context }, ref, bucketName, [fileName, 'outer/inner/seed.txt'])
 
-    const dialog = await openMoveDialog({ screen, browser }, fileName)
+    const dialog = await openMoveDialog({ screen, context }, fileName)
     const folderList = dialog.getByTestId('folder-picker-list')
 
     const upOneLevel = dialog.getByRole('button', 'Go up one level', { exact: false })

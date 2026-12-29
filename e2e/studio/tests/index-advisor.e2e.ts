@@ -16,11 +16,10 @@ test.describe('Index Advisor', () => {
 
   test('should show Index Advisor filter after Index Advisor is enabled', async ({
     screen,
-    browser,
     ref,
   }) => {
     // Go to Query Performance page
-    await browser.goto(`/project/${ref}/observability/query-performance`, {
+    await screen.navigate(`/project/${ref}/observability/query-performance`, {
       waitUntil: 'networkidle',
     })
 
@@ -33,11 +32,7 @@ test.describe('Index Advisor', () => {
     ).toBeVisible({ timeout: 30000 })
   })
 
-  test('should show Index Advisor warnings in Query Performance', async ({
-    screen,
-    browser,
-    ref,
-  }) => {
+  test('should show Index Advisor warnings in Query Performance', async ({ screen, ref }) => {
     const TEST_TABLE_NAME = 'pw_test_index_advisor'
     await using _ = await withSetupCleanup(
       async () => {
@@ -62,7 +57,7 @@ test.describe('Index Advisor', () => {
     await query(`SELECT * FROM ${TEST_TABLE_NAME} WHERE name = 'test';`)
 
     // Navigate to Query Performance page
-    await browser.goto(`/project/${ref}/observability/query-performance`, {
+    await screen.navigate(`/project/${ref}/observability/query-performance`, {
       waitUntil: 'networkidle',
     })
 
@@ -73,7 +68,7 @@ test.describe('Index Advisor', () => {
     })
   })
 
-  test('should show Index Advisor warnings in Table Editor', async ({ screen, browser, ref }) => {
+  test('should show Index Advisor warnings in Table Editor', async ({ screen, ref }) => {
     const TEST_TABLE_NAME = 'pw_test_index_advisor_editor'
     await using _ = await withSetupCleanup(
       async () => {
@@ -98,7 +93,7 @@ test.describe('Index Advisor', () => {
     await query(`SELECT * FROM ${TEST_TABLE_NAME} WHERE name = 'test';`)
 
     // Navigate to table editor page
-    await browser.goto(`/project/${ref}/editor?schema=public`)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
     await screen.getByLabel(`View ${TEST_TABLE_NAME}`, { exact: false }).click()
     await expect(screen.getByText('demo', { exact: false })).toBeVisible()
     await screen.getByRole('button', `View name index suggestion`).click()

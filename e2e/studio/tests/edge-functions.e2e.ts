@@ -5,8 +5,8 @@ import { test } from './support/test.ts'
 const FUNCTION_SLUG = 'error-code-docs'
 
 test.describe('Edge Functions', () => {
-  test('links an sb-error-code response to its documentation', async ({ screen, browser, ref }) => {
-    await browser.route(`**/api/v1/projects/${ref}/functions/${FUNCTION_SLUG}`, async (route) => {
+  test('links an sb-error-code response to its documentation', async ({ screen, context, ref }) => {
+    await context.route(`**/api/v1/projects/${ref}/functions/${FUNCTION_SLUG}`, async (route) => {
       const timestamp = Date.now()
       await route.fulfill({
         contentType: 'application/json',
@@ -22,7 +22,7 @@ test.describe('Edge Functions', () => {
         }),
       })
     })
-    await browser.route('**/api/edge-functions/test', async (route) => {
+    await context.route('**/api/edge-functions/test', async (route) => {
       await route.fulfill({
         contentType: 'application/json',
         body: JSON.stringify({
@@ -33,10 +33,10 @@ test.describe('Edge Functions', () => {
       })
     })
 
-    await browser.goto(`/project/${ref}/functions/${FUNCTION_SLUG}`)
+    await screen.navigate(`/project/${ref}/functions/${FUNCTION_SLUG}`)
     await screen.getByRole('button', 'Test').click()
 
-    const testResponse = browser.waitForResponse(
+    const testResponse = context.waitForResponse(
       (response) =>
         response.url.includes('/api/edge-functions/test') && response.request.method === 'POST'
     )

@@ -31,8 +31,8 @@ const mockAPILogs = {
   ],
 }
 
-test.beforeEach(async ({ browser }) => {
-  await browser.route(/.*logs\.all.*/, async (route) => {
+test.beforeEach(async ({ context }) => {
+  await context.route(/.*logs\.all.*/, async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -43,11 +43,11 @@ test.beforeEach(async ({ browser }) => {
 
 test.describe('Logs', () => {
   for (const logPage of LOGS_PAGES) {
-    test(`${logPage.label} logs page`, async ({ screen, browser, ref }) => {
+    test(`${logPage.label} logs page`, async ({ screen, ref }) => {
       /**
        * Navigates to Logs
        */
-      await browser.goto(`/project/${ref}/logs/${logPage.route}`)
+      await screen.navigate(`/project/${ref}/logs/${logPage.route}`)
 
       await expect(
         screen.getByRole('heading', 'Logs'),

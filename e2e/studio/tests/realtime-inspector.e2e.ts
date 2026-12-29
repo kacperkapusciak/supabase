@@ -13,14 +13,14 @@ import {
 import { test } from './support/test.ts'
 
 test.describe('Realtime Inspector', () => {
-  test.beforeEach(async ({ screen, browser, ref }) => {
+  test.beforeEach(async ({ screen, context, ref }) => {
     // `navigateToRealtimeInspector` already waits for "Join a channel" to be
     // visible, which only renders once the project settings have loaded. A
     // separate `waitForResponse(/settings/)` registered here is both redundant
     // and racy: settings is a one-shot, non-refetching request, so under the
     // faster TanStack render it resolves before this listener attaches and the
     // wait hangs until the test timeout. The UI assertion is the real gate.
-    await navigateToRealtimeInspector({ screen, browser }, ref)
+    await navigateToRealtimeInspector({ screen, context }, ref)
   })
 
   test.describe('Basic Inspector UI', () => {
@@ -34,7 +34,7 @@ test.describe('Realtime Inspector', () => {
       await expect(screen.getByText('Create realtime experiences', { exact: false })).toBeVisible()
     })
 
-    test('channel selection popover opens and works', async ({ screen, browser }) => {
+    test('channel selection popover opens and works', async ({ screen }) => {
       await screen.getByRole('button', 'Join a channel', { exact: false }).click()
 
       await expect(screen.getByPlaceholder('Enter a channel name', { exact: false })).toBeVisible({
@@ -43,7 +43,7 @@ test.describe('Realtime Inspector', () => {
       await expect(screen.getByRole('button', 'Listen to channel', { exact: false })).toBeVisible()
       await expect(screen.getByText('Is channel private?', { exact: false })).toBeVisible()
 
-      await browser.keyboard.press('Escape')
+      await screen.keyboard.press('Escape')
     })
 
     test('can join and leave a channel', async ({ screen }) => {
@@ -81,7 +81,7 @@ test.describe('Realtime Inspector', () => {
   })
 
   test.describe('Broadcast Messages', () => {
-    test('broadcast messages appear in the UI when listening', async ({ screen, browser }) => {
+    test('broadcast messages appear in the UI when listening', async ({ screen, context }) => {
       const testChannelName = 'pw_realtime_test_channel_broadcast_ui'
       await joinChannel(screen, testChannelName)
 
@@ -99,7 +99,7 @@ test.describe('Realtime Inspector', () => {
       const messageRow = await waitForRealtimeMessage(screen, { timeout: 30000 })
       await expect(messageRow).toBeVisible()
 
-      const count = await getMessageCount(browser)
+      const count = await getMessageCount(context)
       expect(count).toBeGreaterThanOrEqual(1)
 
       await leaveChannel(screen)
@@ -137,15 +137,15 @@ test.describe('Realtime Inspector', () => {
       await leaveChannel(screen)
     })
 
-    test('broadcast modal validates JSON payload', async ({ screen, browser }) => {
+    test('broadcast modal validates JSON payload', async ({ screen }) => {
       const testChannelName = 'pw_realtime_test_channel_broadcast_json'
       await joinChannel(screen, testChannelName)
 
       await openBroadcastModal(screen)
 
       await screen.getByRole('textbox', /Editor content/i).focus()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type('{ invalid json }')
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type('{ invalid json }')
 
       await screen.getByRole('button', 'Confirm', { exact: false }).click()
 
@@ -160,10 +160,10 @@ test.describe('Realtime Inspector', () => {
   })
 
   test.describe('Message Display', () => {
-    test('messages counter shows correct count', async ({ screen, browser }) => {
+    test('messages counter shows correct count', async ({ screen, context }) => {
       await joinChannel(screen, `pw_realtime_test_channel_counter`)
 
-      const initialCount = await getMessageCount(browser)
+      const initialCount = await getMessageCount(context)
 
       await openBroadcastModal(screen)
       await screen.getByRole('button', 'Confirm', { exact: false }).click()
@@ -175,7 +175,7 @@ test.describe('Realtime Inspector', () => {
 
       await waitForRealtimeMessage(screen, { timeout: 30000 })
 
-      const newCount = await getMessageCount(browser)
+      const newCount = await getMessageCount(context)
       expect(newCount).toBeGreaterThan(initialCount)
 
       await leaveChannel(screen)

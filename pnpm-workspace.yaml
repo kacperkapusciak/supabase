@@ -92,6 +92,8 @@ allowBuilds:
 minimumReleaseAge: 4320
 
 minimumReleaseAgeExclude:
+  - e2e
+  - '@e2e-dev/*'
   - '@ai-sdk/*'
   - '@supabase/*'
   - '@supabase-labs/*'

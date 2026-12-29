@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import type { Browser } from '@e2e-dev/web'
+import type { WebContext } from '@e2e-dev/web'
 import type { AxeResults, Result, RunOptions } from 'axe-core'
 
 export type ScanOptions = {
@@ -10,12 +10,12 @@ export type ScanOptions = {
 }
 
 /** Loads axe-core into every frame of the pages opened after it. */
-export async function installAxe(browser: Browser, from: string): Promise<void> {
-  await browser.addInitScript({ path: createRequire(from).resolve('axe-core/axe.min.js') })
+export async function installAxe(context: WebContext, from: string): Promise<void> {
+  await context.addInitScript({ path: createRequire(from).resolve('axe-core/axe.min.js') })
 }
 
-export async function settleForAxe(browser: Browser): Promise<void> {
-  await browser
+export async function settleForAxe(context: WebContext): Promise<void> {
+  await context.screen
     .evaluate(
       ({ quietMs, capMs }) =>
         new Promise<null>((resolve) => {
@@ -43,7 +43,7 @@ export async function settleForAxe(browser: Browser): Promise<void> {
 
 // Rules and tags are mutually exclusive in one axe run, so `rules` wins when both are given.
 export async function scanResults(
-  browser: Browser,
+  context: WebContext,
   { rules, tags, excludeRules, include }: ScanOptions
 ): Promise<{ violations: Result[]; incomplete: Result[] }> {
   const options: RunOptions = {
@@ -54,7 +54,7 @@ export async function scanResults(
       rules: Object.fromEntries(excludeRules.map((rule) => [rule, { enabled: false }])),
     }),
   }
-  const json = await browser.evaluate(
+  const json = await context.screen.evaluate(
     async ({ include, options }) => {
       const { axe } = window as unknown as {
         axe: { run(context: unknown, options: unknown): Promise<AxeResults> }

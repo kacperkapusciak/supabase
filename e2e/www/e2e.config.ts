@@ -15,11 +15,13 @@ export default defineConfig({
     {
       name: 'www',
       engine: web({
-        headers: BYPASS_SECRET
-          ? { 'x-vercel-protection-bypass': BYPASS_SECRET, 'x-vercel-set-bypass-cookie': 'true' }
-          : undefined,
+        app: {
+          url: process.env.WWW_E2E_BASE_URL || 'http://localhost:3000',
+          headers: BYPASS_SECRET
+            ? { 'x-vercel-protection-bypass': BYPASS_SECRET, 'x-vercel-set-bypass-cookie': 'true' }
+            : undefined,
+        },
       }),
-      app: { url: process.env.WWW_E2E_BASE_URL || 'http://localhost:3000' },
     },
   ],
 })

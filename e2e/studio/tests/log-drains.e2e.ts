@@ -21,9 +21,9 @@ test.describe(
   'Log Drains Settings',
   { skip: env.IS_PLATFORM && 'Log drains are not supported on platform' },
   () => {
-    test.beforeEach(async ({ screen, browser, ref }) => {
+    test.beforeEach(async ({ screen, ref }) => {
       // Navigate to the log drains settings page
-      await browser.goto(`/project/${ref}/settings/log-drains`)
+      await screen.navigate(`/project/${ref}/settings/log-drains`)
 
       // Wait for the page to load
       await expect(
@@ -33,7 +33,7 @@ test.describe(
     })
 
     for (const option of LOG_DRAIN_OPTIONS) {
-      test(`Opens ${option.name} panel when clicked`, async ({ screen, browser }) => {
+      test(`Opens ${option.name} panel when clicked`, async ({ screen }) => {
         // Click on the log drain option button
         const optionButton = screen.getByRole('button', option.buttonText, { exact: false })
         await expect(optionButton, `${option.name} button should be visible`).toBeVisible()
@@ -60,7 +60,7 @@ test.describe(
         )
 
         // Close the dialog by pressing Escape
-        await browser.keyboard.press('Escape')
+        await screen.keyboard.press('Escape')
 
         // Verify the dialog is closed
         await expect(dialog, 'Dialog should be hidden after pressing Escape').not.toBeVisible()

@@ -1,5 +1,5 @@
 import { expect, type APIRequest } from 'e2e'
-import type { Browser } from '@e2e-dev/web'
+import type { WebContext } from '@e2e-dev/web'
 import type { Web } from './support/test.ts'
 import { queryAsAdmin } from './support/query-as-admin.ts'
 
@@ -12,16 +12,16 @@ type CronJobRow = { jobid: number; schedule: string }
 /**
  * Helper to navigate to the cron overview page
  */
-const navigateToCronOverview = async (browser: Browser, ref: string) => {
-  await browser.goto(`/project/${ref}/integrations/cron/overview`)
+const navigateToCronOverview = async (context: WebContext, ref: string) => {
+  await context.screen.navigate(`/project/${ref}/integrations/cron/overview`)
 }
 
 /**
  * Helper to navigate to the cron jobs page and wait for it to load.
  * Assumes pg_cron is already enabled.
  */
-const navigateToCronJobsPage = async ({ screen, browser }: Web, ref: string) => {
-  await browser.goto(`/project/${ref}/integrations/cron/jobs`)
+const navigateToCronJobsPage = async ({ screen }: Web, ref: string) => {
+  await screen.navigate(`/project/${ref}/integrations/cron/jobs`)
   await expect(screen.getByRole('grid')).toBeVisible({ timeout: 30000 })
 }
 
@@ -89,8 +89,8 @@ test.describe('Cron Jobs', () => {
   })
   test.describe('Cron Jobs Integration', () => {
     test.describe('Cron Jobs CRUD Operations', () => {
-      test('can view cron jobs page', async ({ screen, browser, ref }) => {
-        await navigateToCronJobsPage({ screen, browser }, ref)
+      test('can view cron jobs page', async ({ screen, context, ref }) => {
+        await navigateToCronJobsPage({ screen, context }, ref)
 
         // Verify the page elements
         await expect(screen.getByRole('button', 'Create job', { exact: false })).toBeVisible()
@@ -98,9 +98,9 @@ test.describe('Cron Jobs', () => {
         await expect(screen.getByPlaceholder('Search for a job', { exact: false })).toBeVisible()
       })
 
-      test('can create a new cron job', async ({ screen, browser, request, ref }) => {
+      test('can create a new cron job', async ({ screen, context, request, ref }) => {
         const cronJobName = 'pw_cron_create_job'
-        await navigateToCronJobsPage({ screen, browser }, ref)
+        await navigateToCronJobsPage({ screen, context }, ref)
         await using _ = await withSetupCleanup(
           async () => {
             // Nothing
@@ -119,13 +119,13 @@ test.describe('Cron Jobs', () => {
         ).toBeVisible()
 
         // Fill in job name using the input name attribute
-        await browser.locator('input[name="name"]').fill(cronJobName)
+        await screen.locator('input[name="name"]').fill(cronJobName)
 
         // Click the "Every minute" preset button to set schedule
         await screen.getByRole('button', 'Every minute', { exact: false }).click()
 
         // Fill in the SQL command using the Monaco editor
-        await browser.locator('[role="code"]').click()
+        await screen.locator('[role="code"]').click()
         await screen.getByRole('textbox', /Editor content/).fill("SELECT 'test';")
 
         // Save the job
@@ -140,7 +140,7 @@ test.describe('Cron Jobs', () => {
         await expect(screen.getByRole('row', new RegExp(cronJobName))).toBeVisible()
       })
 
-      test('can search for cron jobs', async ({ screen, browser, request, ref }) => {
+      test('can search for cron jobs', async ({ screen, context, request, ref }) => {
         const cronJobName = 'pw_cron_search_job'
         await using _ = await withSetupCleanup(
           async () => {
@@ -150,7 +150,7 @@ test.describe('Cron Jobs', () => {
             await deleteJobViaAPI(request, ref, cronJobName)
           }
         )
-        await navigateToCronJobsPage({ screen, browser }, ref)
+        await navigateToCronJobsPage({ screen, context }, ref)
 
         // Search for the test job
         const searchInput = screen.getByPlaceholder('Search for a job', { exact: false })
@@ -172,7 +172,7 @@ test.describe('Cron Jobs', () => {
         await searchInput.press('Enter')
       })
 
-      test('can edit a cron job', async ({ screen, browser, request, ref }) => {
+      test('can edit a cron job', async ({ screen, context, request, ref }) => {
         const cronJobName = 'pw_cron_edit_job'
         await using _ = await withSetupCleanup(
           async () => {
@@ -182,7 +182,7 @@ test.describe('Cron Jobs', () => {
             await deleteJobViaAPI(request, ref, cronJobName)
           }
         )
-        await navigateToCronJobsPage({ screen, browser }, ref)
+        await navigateToCronJobsPage({ screen, context }, ref)
 
         // Find the test job row and right-click to open context menu
         const jobRow = screen.getByRole('row', new RegExp(cronJobName))
@@ -214,7 +214,6 @@ test.describe('Cron Jobs', () => {
       // through cron.alter_job by jobid, so the original job is updated in place.
       test('editing an unnamed cron job updates it in place instead of creating a new job', async ({
         screen,
-        browser,
         request,
         ref,
       }) => {
@@ -232,7 +231,7 @@ test.describe('Cron Jobs', () => {
         )
 
         // Unnamed jobs can't be edited from the list context menu, so edit from the detail page
-        await browser.goto(`/project/${ref}/integrations/cron/jobs/${jobId}`)
+        await screen.navigate(`/project/${ref}/integrations/cron/jobs/${jobId}`)
         await screen.getByRole('button', 'Edit').click()
 
         // The sheet falls back to a generic title when the job has no name
@@ -259,7 +258,7 @@ test.describe('Cron Jobs', () => {
         expect(jobs[0].schedule, 'The schedule should have been updated').toBe('*/5 * * * *')
       })
 
-      test('can delete a cron job', async ({ screen, browser, request, ref }) => {
+      test('can delete a cron job', async ({ screen, context, request, ref }) => {
         const cronJobName = 'pw_cron_delete_job'
         let shouldCleanup = true
         await using _ = await withSetupCleanup(
@@ -271,7 +270,7 @@ test.describe('Cron Jobs', () => {
             await deleteJobViaAPI(request, ref, cronJobName)
           }
         )
-        await navigateToCronJobsPage({ screen, browser }, ref)
+        await navigateToCronJobsPage({ screen, context }, ref)
 
         // Find the row and right-click to open context menu
         const jobRow = screen.getByRole('row', new RegExp(cronJobName))
@@ -299,7 +298,7 @@ test.describe('Cron Jobs', () => {
         shouldCleanup = false
       })
 
-      test('can view cron job run history', async ({ screen, browser, request, ref }) => {
+      test('can view cron job run history', async ({ screen, context, request, ref }) => {
         const cronJobName = 'pw_cron_history_job'
         await using _ = await withSetupCleanup(
           async () => {
@@ -309,27 +308,27 @@ test.describe('Cron Jobs', () => {
             await deleteJobViaAPI(request, ref, cronJobName)
           }
         )
-        await navigateToCronJobsPage({ screen, browser }, ref)
+        await navigateToCronJobsPage({ screen, context }, ref)
 
         // Click on the job row to view history (click on the name cell, not the action button)
         const jobRow = screen.getByRole('row', new RegExp(cronJobName))
         await jobRow.getByRole('gridcell', cronJobName, { exact: false }).click()
 
         // Should navigate to the job detail page
-        await browser.waitForURL(/.*\/integrations\/cron\/jobs\/\d+/)
+        await screen.waitForURL(/.*\/integrations\/cron\/jobs\/\d+/)
 
         // Verify we're on the job history page - should show the job name in the heading
         await expect(screen.getByRole('heading', cronJobName, { exact: false })).toBeVisible()
 
         // Go back to jobs list
-        await browser.back()
+        await screen.back()
         await expect(screen.getByRole('grid')).toBeVisible()
       })
     })
 
     test.describe('Cron Jobs Page Features', () => {
-      test('refresh button reloads cron jobs', async ({ screen, browser, ref }) => {
-        await navigateToCronJobsPage({ screen, browser }, ref)
+      test('refresh button reloads cron jobs', async ({ screen, context, ref }) => {
+        await navigateToCronJobsPage({ screen, context }, ref)
 
         // Click refresh - it should not throw an error
         await screen.getByRole('button', 'Refresh', { exact: false }).click()
@@ -338,20 +337,20 @@ test.describe('Cron Jobs', () => {
         await expect(screen.getByRole('grid')).toBeVisible()
       })
 
-      test('navigation tabs work correctly', async ({ screen, browser, ref }) => {
-        await navigateToCronOverview(browser, ref)
-        await navigateToCronJobsPage({ screen, browser }, ref)
+      test('navigation tabs work correctly', async ({ screen, context, ref }) => {
+        await navigateToCronOverview(context, ref)
+        await navigateToCronJobsPage({ screen, context }, ref)
 
         // Click on Jobs tab
         await screen.getByRole('link', 'Jobs', { exact: false }).click()
-        await browser.waitForURL(/.*\/integrations\/cron\/jobs/)
+        await screen.waitForURL(/.*\/integrations\/cron\/jobs/)
 
         // Verify we're on the jobs page
         await expect(screen.getByRole('button', 'Create job', { exact: false })).toBeVisible()
 
         // Click on Overview tab (use exact match to avoid ambiguity)
         await screen.getByRole('link', 'Overview').click()
-        await browser.waitForURL(/.*\/integrations\/cron\/overview/)
+        await screen.waitForURL(/.*\/integrations\/cron\/overview/)
 
         // Verify we're on the overview page. The hero renders the description twice (one per
         // breakpoint, one is hidden), so only match the visible one.
@@ -374,7 +373,7 @@ test.describe('Cron Jobs', () => {
     test.describe('Enable Cleanup Button', () => {
       test('schedules the cleanup job and reappears after the job is deleted', async ({
         screen,
-        browser,
+        context,
         request,
         ref,
       }) => {
@@ -386,7 +385,7 @@ test.describe('Cron Jobs', () => {
             await unscheduleCleanupJobIfExists(request, ref)
           }
         )
-        await navigateToCronJobsPage({ screen, browser }, ref)
+        await navigateToCronJobsPage({ screen, context }, ref)
 
         const enableCleanupButton = screen.getByRole('button', 'Enable cleanup', { exact: false })
         await expect(
@@ -454,12 +453,12 @@ test.describe('Cron Jobs', () => {
     test.describe('High Query Cost Banner', () => {
       test('shows banner and still displays cron jobs when query cost exceeds threshold', async ({
         screen,
-        browser,
+        context,
         request,
         ref,
       }) => {
         const testJobName = 'pw_high_cost_test_job'
-        await navigateToCronJobsPage({ screen, browser }, ref)
+        await navigateToCronJobsPage({ screen, context }, ref)
         await using _ = await withSetupCleanup(
           async () => {
             await createJobViaAPI(request, ref, testJobName)
@@ -471,7 +470,7 @@ test.describe('Cron Jobs', () => {
 
         // Now set up the mock for the EXPLAIN query (preflight check) to return high cost
         // This simulates the scenario where cron.job_run_details is too large
-        await browser.route('**/pg-meta/*/query**', async (route) => {
+        await context.route('**/pg-meta/*/query**', async (route) => {
           const postData = JSON.parse(route.request.postData ?? '{}')
 
           // Intercept EXPLAIN queries for the cron jobs query (the preflight check)
@@ -496,7 +495,7 @@ test.describe('Cron Jobs', () => {
         })
 
         // Navigate to the cron jobs page - this will trigger the mocked preflight check
-        await browser.goto(`/project/${ref}/integrations/cron/jobs`)
+        await screen.navigate(`/project/${ref}/integrations/cron/jobs`)
 
         // Wait for the grid to load - this verifies cron jobs are still visible in minimal mode
         await expect(screen.getByRole('grid')).toBeVisible({ timeout: 30000 })
@@ -519,12 +518,12 @@ test.describe('Cron Jobs', () => {
         ).toBeVisible()
 
         // Remove the route mock for subsequent tests
-        await browser.unroute('**/pg-meta/*/query**')
+        await context.unroute('**/pg-meta/*/query**')
       })
 
-      test('Learn more dialog shows cleanup options', async ({ screen, browser, ref }) => {
+      test('Learn more dialog shows cleanup options', async ({ screen, context, ref }) => {
         // Set up the mock again for this test
-        await browser.route('**/pg-meta/*/query**', async (route) => {
+        await context.route('**/pg-meta/*/query**', async (route) => {
           const postData = JSON.parse(route.request.postData ?? '{}')
 
           if (
@@ -546,7 +545,7 @@ test.describe('Cron Jobs', () => {
           }
         })
 
-        await browser.goto(`/project/${ref}/integrations/cron/jobs`)
+        await screen.navigate(`/project/${ref}/integrations/cron/jobs`)
 
         // Wait for the banner to appear
         await expect(
@@ -592,12 +591,12 @@ test.describe('Cron Jobs', () => {
         ).toBeVisible()
 
         // Remove the route mock
-        await browser.unroute('**/pg-meta/*/query**')
+        await context.unroute('**/pg-meta/*/query**')
       })
 
       test('cleanup workflow: delete rows and schedule cleanup job', async ({
         screen,
-        browser,
+        context,
         request,
         ref,
       }) => {
@@ -612,7 +611,7 @@ test.describe('Cron Jobs', () => {
         )
 
         // Set up the mock for the high cost scenario
-        await browser.route('**/pg-meta/*/query**', async (route) => {
+        await context.route('**/pg-meta/*/query**', async (route) => {
           const postData = JSON.parse(route.request.postData ?? '{}')
 
           if (
@@ -634,7 +633,7 @@ test.describe('Cron Jobs', () => {
           }
         })
 
-        await browser.goto(`/project/${ref}/integrations/cron/jobs`)
+        await screen.navigate(`/project/${ref}/integrations/cron/jobs`)
 
         // Wait for the banner and click Learn more
         await expect(
@@ -682,7 +681,7 @@ test.describe('Cron Jobs', () => {
 
         // Clean up: remove the route mock; the scheduled delete-job-run-details job is
         // removed by the withSetupCleanup teardown at the top of this test.
-        await browser.unroute('**/pg-meta/*/query**')
+        await context.unroute('**/pg-meta/*/query**')
       })
     })
   })

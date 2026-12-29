@@ -1,12 +1,13 @@
-import { expect, type Screen } from 'e2e'
+import { expect } from 'e2e'
+import type { WebScreen } from '@e2e-dev/web'
 import type { Web } from './support/test.ts'
 
 import { createTable, dropTable } from '../utils/db/index.js'
 import { dismissToastsIfAny } from './support/dismiss-toast.ts'
 import { uniqueId, test } from './support/test.ts'
 
-const ensureWebhooksEnabled = async ({ screen, browser }: Web, ref: string) => {
-  await browser.goto(`/project/${ref}/integrations/webhooks/overview`)
+const ensureWebhooksEnabled = async ({ screen }: Web, ref: string) => {
+  await screen.navigate(`/project/${ref}/integrations/webhooks/overview`)
   // The original "allow you to send real-time data" copy was removed when the
   // webhooks page was migrated to the new integrations UI (PR #44277). Wait
   // on the page-header heading instead — it's rendered whether or not the
@@ -24,35 +25,31 @@ const ensureWebhooksEnabled = async ({ screen, browser }: Web, ref: string) => {
   }
 }
 
-const navigateToWebhooksList = async ({ screen, browser }: Web, ref: string) => {
-  await browser.goto(`/project/${ref}/integrations/webhooks/webhooks`)
+const navigateToWebhooksList = async ({ screen }: Web, ref: string) => {
+  await screen.navigate(`/project/${ref}/integrations/webhooks/webhooks`)
   await expect(screen.getByPlaceholder('Search for a webhook', { exact: false })).toBeVisible({
     timeout: 30000,
   })
 }
 
-const createWebhookViaUI = async (
-  { screen, browser }: Web,
-  hookName: string,
-  tableName: string
-) => {
+const createWebhookViaUI = async ({ screen }: Web, hookName: string, tableName: string) => {
   await screen.getByRole('button', 'Create webhook').click()
   await expect(screen.getByText('Create a new database webhook', { exact: false })).toBeVisible({
     timeout: 10000,
   })
 
-  await browser.locator('input[name="name"]').fill(hookName)
+  await screen.locator('input[name="name"]').fill(hookName)
 
   await screen.getByRole('combobox').filter({ hasText: 'Select a table' }).click()
   await screen.getByRole('option', new RegExp(tableName)).click()
 
-  await browser.locator('#event-INSERT').click()
+  await screen.locator('#event-INSERT').click()
 
   await screen
     .getByPlaceholder('http://api.com/path/resource', { exact: false })
     .fill('http://localhost:3000/test-webhook')
 
-  await browser.locator('button[form="edit-hook-panel-form"]').click()
+  await screen.locator('button[form="edit-hook-panel-form"]').click()
   await expect(
     screen.getByText(`Successfully created new webhook "${hookName}"`, { exact: false })
   ).toBeVisible({
@@ -60,9 +57,9 @@ const createWebhookViaUI = async (
   })
 }
 
-const openWebhookEditor = async ({ screen, browser }: Web, hookName: string) => {
+const openWebhookEditor = async ({ screen }: Web, hookName: string) => {
   const webhookText = screen.getByText(hookName)
-  const webhookRow = browser.locator('tr').filter({ has: webhookText })
+  const webhookRow = screen.locator('tr').filter({ has: webhookText })
   await webhookRow.getByRole('button').click()
   await screen.getByRole('menuitem', 'Edit hook', { exact: false }).click()
   await expect(screen.getByText(`Update webhook ${hookName}`, { exact: false })).toBeVisible({
@@ -70,15 +67,15 @@ const openWebhookEditor = async ({ screen, browser }: Web, hookName: string) => 
   })
 }
 
-const addCustomHeader = async (screen: Screen, name: string, value: string) => {
+const addCustomHeader = async (screen: WebScreen, name: string, value: string) => {
   await screen.getByRole('button', 'Add header', { exact: false }).click()
   await screen.getByPlaceholder('Header name', { exact: false }).last().fill(name)
   await screen.getByPlaceholder('Header value', { exact: false }).last().fill(value)
 }
 
-const deleteWebhookViaUI = async ({ screen, browser }: Web, name: string) => {
+const deleteWebhookViaUI = async ({ screen }: Web, name: string) => {
   const webhookText = screen.getByText(name)
-  const webhookRow = browser.locator('tr').filter({ has: webhookText })
+  const webhookRow = screen.locator('tr').filter({ has: webhookText })
   await webhookRow.getByRole('button').click()
 
   await screen.getByRole('menuitem', 'Delete hook', { exact: false }).click()
@@ -106,36 +103,36 @@ const uniqueNames = (prefix: string) => {
 }
 
 test.describe('Database Webhooks', () => {
-  test('can view webhooks list page', async ({ screen, browser, ref }) => {
-    await ensureWebhooksEnabled({ screen, browser }, ref)
-    await navigateToWebhooksList({ screen, browser }, ref)
+  test('can view webhooks list page', async ({ screen, context, ref }) => {
+    await ensureWebhooksEnabled({ screen, context }, ref)
+    await navigateToWebhooksList({ screen, context }, ref)
 
     await expect(screen.getByPlaceholder('Search for a webhook', { exact: false })).toBeVisible()
     await expect(screen.getByRole('button', 'Create webhook')).toBeVisible()
   })
 
-  test('can create a new webhook with correct toast message', async ({ screen, browser, ref }) => {
+  test('can create a new webhook with correct toast message', async ({ screen, context, ref }) => {
     const { table, hook } = uniqueNames('create')
     await setupTable(table)
 
     try {
-      await ensureWebhooksEnabled({ screen, browser }, ref)
-      await navigateToWebhooksList({ screen, browser }, ref)
+      await ensureWebhooksEnabled({ screen, context }, ref)
+      await navigateToWebhooksList({ screen, context }, ref)
 
       await screen.getByRole('button', 'Create webhook').click()
       await expect(screen.getByText('Create a new database webhook', { exact: false })).toBeVisible(
         { timeout: 10000 }
       )
 
-      await browser.locator('input[name="name"]').fill(hook)
+      await screen.locator('input[name="name"]').fill(hook)
       await screen.getByRole('combobox').filter({ hasText: 'Select a table' }).click()
       await screen.getByRole('option', new RegExp(table)).click()
-      await browser.locator('#event-INSERT').click()
+      await screen.locator('#event-INSERT').click()
       await screen
         .getByPlaceholder('http://api.com/path/resource', { exact: false })
         .fill('http://localhost:3000/test-webhook')
 
-      await browser.locator('button[form="edit-hook-panel-form"]').click()
+      await screen.locator('button[form="edit-hook-panel-form"]').click()
 
       await expect(
         screen.getByText(`Successfully created new webhook "${hook}"`, { exact: false })
@@ -149,17 +146,17 @@ test.describe('Database Webhooks', () => {
     }
   })
 
-  test('can edit a webhook with correct toast message', async ({ screen, browser, ref }) => {
+  test('can edit a webhook with correct toast message', async ({ screen, context, ref }) => {
     const { table, hook } = uniqueNames('edit')
     await setupTable(table)
 
     try {
-      await ensureWebhooksEnabled({ screen, browser }, ref)
-      await navigateToWebhooksList({ screen, browser }, ref)
-      await createWebhookViaUI({ screen, browser }, hook, table)
+      await ensureWebhooksEnabled({ screen, context }, ref)
+      await navigateToWebhooksList({ screen, context }, ref)
+      await createWebhookViaUI({ screen, context }, hook, table)
 
       const webhookText = screen.getByText(hook)
-      const webhookRow = browser.locator('tr').filter({ has: webhookText })
+      const webhookRow = screen.locator('tr').filter({ has: webhookText })
       await webhookRow.getByRole('button').click()
 
       await screen.getByRole('menuitem', 'Edit hook', { exact: false }).click()
@@ -188,7 +185,7 @@ test.describe('Database Webhooks', () => {
 
   test('preserves webhook URL path and custom headers after editing', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const { table, hook } = uniqueNames('edit_persist')
@@ -200,11 +197,11 @@ test.describe('Database Webhooks', () => {
     await setupTable(table)
 
     try {
-      await ensureWebhooksEnabled({ screen, browser }, ref)
-      await navigateToWebhooksList({ screen, browser }, ref)
-      await createWebhookViaUI({ screen, browser }, hook, table)
+      await ensureWebhooksEnabled({ screen, context }, ref)
+      await navigateToWebhooksList({ screen, context }, ref)
+      await createWebhookViaUI({ screen, context }, hook, table)
 
-      await openWebhookEditor({ screen, browser }, hook)
+      await openWebhookEditor({ screen, context }, hook)
       await addCustomHeader(screen, headerName, headerValue)
       await screen.getByRole('button', 'Update webhook', { exact: false }).click()
 
@@ -216,9 +213,9 @@ test.describe('Database Webhooks', () => {
 
       // The second update shows the same toast, so clear the first one before it
       await dismissToastsIfAny(screen)
-      await expect(browser.locator('[data-sonner-toast]')).toHaveCount(0)
+      await expect(screen.locator('[data-sonner-toast]')).toHaveCount(0)
 
-      await openWebhookEditor({ screen, browser }, hook)
+      await openWebhookEditor({ screen, context }, hook)
       await expect(
         screen.getByPlaceholder('http://api.com/path/resource', { exact: false })
       ).toHaveValue(originalUrl)
@@ -240,7 +237,7 @@ test.describe('Database Webhooks', () => {
         timeout: 10000,
       })
 
-      await openWebhookEditor({ screen, browser }, hook)
+      await openWebhookEditor({ screen, context }, hook)
       await expect(
         screen.getByPlaceholder('http://api.com/path/resource', { exact: false })
       ).toHaveValue(updatedUrl)
@@ -255,16 +252,16 @@ test.describe('Database Webhooks', () => {
     }
   })
 
-  test('can delete a webhook with correct toast message', async ({ screen, browser, ref }) => {
+  test('can delete a webhook with correct toast message', async ({ screen, context, ref }) => {
     const { table, hook } = uniqueNames('delete')
     await setupTable(table)
 
     try {
-      await ensureWebhooksEnabled({ screen, browser }, ref)
-      await navigateToWebhooksList({ screen, browser }, ref)
-      await createWebhookViaUI({ screen, browser }, hook, table)
+      await ensureWebhooksEnabled({ screen, context }, ref)
+      await navigateToWebhooksList({ screen, context }, ref)
+      await createWebhookViaUI({ screen, context }, hook, table)
 
-      await deleteWebhookViaUI({ screen, browser }, hook)
+      await deleteWebhookViaUI({ screen, context }, hook)
 
       await expect(screen.getByText(`Successfully deleted ${hook}`, { exact: false })).toBeVisible({
         timeout: 10000,

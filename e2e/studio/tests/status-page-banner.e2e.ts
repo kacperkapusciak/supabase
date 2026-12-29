@@ -3,12 +3,8 @@ import { expect } from 'e2e'
 import { test } from './support/test.ts'
 
 test.describe('StatusPageBanner', () => {
-  test('incident banner does not show when no incident flag is set', async ({
-    screen,
-    browser,
-    ref,
-  }) => {
-    await browser.goto(`/project/${ref}`)
+  test('incident banner does not show when no incident flag is set', async ({ screen, ref }) => {
+    await screen.navigate(`/project/${ref}`)
 
     // Wait for page to load
     await expect(screen.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 })

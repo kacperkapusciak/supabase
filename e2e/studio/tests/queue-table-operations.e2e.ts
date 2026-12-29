@@ -1,5 +1,5 @@
-import { expect, type Screen } from 'e2e'
-import type { Browser } from '@e2e-dev/web'
+import { expect } from 'e2e'
+import type { WebContext, WebScreen } from '@e2e-dev/web'
 import type { Web } from './support/test.ts'
 
 import { createTable, dropTable, query } from '../utils/db/index.js'
@@ -9,61 +9,61 @@ import { createApiResponseWaiter, waitForTableToLoad } from './support/wait-for-
 const QUEUE_OPERATIONS_KEY = 'supabase-ui-queue-operations'
 const tableNamePrefix = 'pw_queue_table'
 
-const enableQueueOperations = async (browser: Browser) => {
-  await browser.evaluate((key) => {
+const enableQueueOperations = async (context: WebContext) => {
+  await context.screen.evaluate((key) => {
     localStorage.setItem(key, 'true')
     return null
   }, QUEUE_OPERATIONS_KEY)
 }
 
-const openQueueDropdownAndClick = async (screen: Screen, itemName: string) => {
+const openQueueDropdownAndClick = async (screen: WebScreen, itemName: string) => {
   await screen.getByRole('button', 'More options').click()
   await screen.getByRole('menuitem', itemName, { exact: false }).click()
 }
 
-const clickReview = async (screen: Screen) => openQueueDropdownAndClick(screen, 'Review')
-const clickDiscard = async (screen: Screen) => openQueueDropdownAndClick(screen, 'Discard')
+const clickReview = async (screen: WebScreen) => openQueueDropdownAndClick(screen, 'Review')
+const clickDiscard = async (screen: WebScreen) => openQueueDropdownAndClick(screen, 'Discard')
 
 const openTableWithQueueOperations = async (
-  { screen, browser }: Web,
+  { screen, context }: Web,
   ref: string,
   tableName: string
 ) => {
-  await browser.goto(`/project/${ref}/editor?schema=public`)
-  await enableQueueOperations(browser)
+  await screen.navigate(`/project/${ref}/editor?schema=public`)
+  await enableQueueOperations(context)
   const tableLoadWait = createApiResponseWaiter(
-    browser,
+    context,
     'pg-meta',
     ref,
     'query?key=entity-types-public-'
   )
-  await browser.reload()
+  await screen.reload()
   await tableLoadWait
 
-  const gridLoadWait = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=table-rows-')
+  const gridLoadWait = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=table-rows-')
   await screen.getByRole('button', `View ${tableName}`).click()
-  await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+  await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
   await gridLoadWait
 }
 
 test.describe('Queue Table Operations', () => {
-  test.beforeEach(async ({ browser, ref }) => {
-    const loadPromise = waitForTableToLoad(browser, ref)
-    await browser.goto(`/project/${ref}/editor?schema=public`)
+  test.beforeEach(async ({ screen, context, ref }) => {
+    const loadPromise = waitForTableToLoad(context, ref)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
     await loadPromise
-    await enableQueueOperations(browser)
+    await enableQueueOperations(context)
     // Wait on the table-list refetch that follows the reload rather than
     // `networkidle` — studio keeps long-lived polling/SSE connections open
     // (PostHog, Sentry, realtime) so `networkidle` never resolves and the
     // beforeEach hits its 120 s test timeout. The reload's goal is "wait
     // until the editor is loaded again with the new toggle applied" and
     // the entity-types query is a precise signal for that.
-    const reloadWait = waitForTableToLoad(browser, ref)
-    await browser.reload()
+    const reloadWait = waitForTableToLoad(context, ref)
+    await screen.reload()
     await reloadWait
   })
 
-  test('cell edits are queued and can be saved', async ({ screen, browser, ref }) => {
+  test('cell edits are queued and can be saved', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_cell_edit`
     const columnName = 'name'
 
@@ -76,19 +76,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await expect(screen.getByRole('gridcell', 'original value', { exact: false })).toBeVisible()
 
@@ -98,7 +98,7 @@ test.describe('Queue Table Operations', () => {
     const editor = screen.getByRole('textbox', /Editor content/)
     await expect(editor).toBeVisible()
     await editor.fill('edited value')
-    await browser.keyboard.press('Enter')
+    await screen.keyboard.press('Enter')
 
     await expect(screen.getByText('1 pending change', { exact: false })).toBeVisible()
 
@@ -107,8 +107,8 @@ test.describe('Queue Table Operations', () => {
     const sidePanel = screen.getByRole('dialog')
     await expect(sidePanel.getByText('Pending changes', { exact: false })).toBeVisible()
     await expect(sidePanel.getByText('1 cell edit', { exact: false })).toBeVisible()
-    await expect(browser.locator('[role="dialog"] [title*="original value" i]')).toBeVisible()
-    await expect(browser.locator('[role="dialog"] [title*="edited value" i]')).toBeVisible()
+    await expect(screen.locator('[role="dialog"] [title*="original value" i]')).toBeVisible()
+    await expect(screen.locator('[role="dialog"] [title*="edited value" i]')).toBeVisible()
 
     await sidePanel.getByRole('button', /^Save/).click()
     await expect(screen.getByText('Changes saved successfully', { exact: false })).toBeVisible()
@@ -117,7 +117,7 @@ test.describe('Queue Table Operations', () => {
     await expect(screen.getByRole('gridcell', 'original value', { exact: false })).not.toBeVisible()
   })
 
-  test('cell edits can be cancelled', async ({ screen, browser, ref }) => {
+  test('cell edits can be cancelled', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_cell_cancel`
     const columnName = 'name'
 
@@ -130,19 +130,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await expect(screen.getByRole('gridcell', 'keep this value', { exact: false })).toBeVisible()
 
@@ -150,7 +150,7 @@ test.describe('Queue Table Operations', () => {
     await cell.dblclick()
     const editor = screen.getByRole('textbox', /Editor content/)
     await editor.fill('should be cancelled')
-    await browser.keyboard.press('Enter')
+    await screen.keyboard.press('Enter')
 
     await expect(screen.getByText('1 pending change', { exact: false })).toBeVisible()
 
@@ -172,7 +172,7 @@ test.describe('Queue Table Operations', () => {
 
   test('revert can be cancelled via discard confirmation dialog', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName = `${tableNamePrefix}_discard_cancel`
@@ -187,25 +187,25 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     const cell = screen.getByRole('gridcell', 'keep this value', { exact: false })
     await cell.dblclick()
     const editor = screen.getByRole('textbox', /Editor content/)
     await editor.fill('edited value')
-    await browser.keyboard.press('Enter')
+    await screen.keyboard.press('Enter')
 
     await expect(screen.getByText('1 pending change', { exact: false })).toBeVisible()
 
@@ -220,7 +220,7 @@ test.describe('Queue Table Operations', () => {
     await expect(screen.getByText('1 pending change', { exact: false })).toBeVisible()
   })
 
-  test('row inserts are queued and can be saved', async ({ screen, browser, ref }) => {
+  test('row inserts are queued and can be saved', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_row_insert`
     const columnName = 'name'
 
@@ -233,19 +233,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen.getByTestId('table-editor-insert-new-row').click()
     await screen.getByRole('menuitem', 'Insert row', { exact: false }).click()
@@ -271,7 +271,7 @@ test.describe('Queue Table Operations', () => {
 
   test('multiple operations can be batched and saved together', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName = `${tableNamePrefix}_batch_ops`
@@ -285,19 +285,19 @@ test.describe('Queue Table Operations', () => {
         await dropTable(tableName)
       }
     )
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen.getByTestId('table-editor-insert-new-row').click()
     await screen.getByRole('menuitem', 'Insert row', { exact: false }).click()
@@ -324,7 +324,7 @@ test.describe('Queue Table Operations', () => {
     await expect(screen.getByRole('gridcell', 'row two', { exact: false })).toBeVisible()
   })
 
-  test('individual operations can be removed from the queue', async ({ screen, browser, ref }) => {
+  test('individual operations can be removed from the queue', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_remove_op`
     const columnName = 'name'
 
@@ -336,19 +336,19 @@ test.describe('Queue Table Operations', () => {
         await dropTable(tableName)
       }
     )
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen.getByTestId('table-editor-insert-new-row').click()
     await screen.getByRole('menuitem', 'Insert row', { exact: false }).click()
@@ -379,7 +379,7 @@ test.describe('Queue Table Operations', () => {
     ).not.toBeVisible()
   })
 
-  test('keyboard shortcuts work for queue operations', async ({ screen, browser, ref }) => {
+  test('keyboard shortcuts work for queue operations', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_shortcuts`
     const columnName = 'name'
 
@@ -391,19 +391,19 @@ test.describe('Queue Table Operations', () => {
         await dropTable(tableName)
       }
     )
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen.getByTestId('table-editor-insert-new-row').click()
     await screen.getByRole('menuitem', 'Insert row', { exact: false }).click()
@@ -412,22 +412,22 @@ test.describe('Queue Table Operations', () => {
 
     await expect(screen.getByText('1 pending change', { exact: false })).toBeVisible()
 
-    await browser.keyboard.press('ControlOrMeta+.')
+    await screen.keyboard.press('ControlOrMeta+.')
     await expect(
       screen.getByRole('dialog').getByText('Pending changes', { exact: false })
     ).toBeVisible()
 
-    await browser.keyboard.press('ControlOrMeta+.')
+    await screen.keyboard.press('ControlOrMeta+.')
     await expect(screen.getByRole('dialog')).not.toBeVisible()
     await expect(screen.getByText('pending change', { exact: false })).toBeVisible()
 
-    await browser.keyboard.press('ControlOrMeta+s')
+    await screen.keyboard.press('ControlOrMeta+s')
     await expect(screen.getByText('Changes saved successfully', { exact: false })).toBeVisible()
 
     await expect(screen.getByRole('gridcell', 'shortcut test', { exact: false })).toBeVisible()
   })
 
-  test('undo reverts the latest operation from the queue', async ({ screen, browser, ref }) => {
+  test('undo reverts the latest operation from the queue', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_undo`
     const columnName = 'name'
 
@@ -440,19 +440,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await expect(screen.getByRole('gridcell', 'existing row', { exact: false })).toBeVisible()
 
@@ -464,14 +464,14 @@ test.describe('Queue Table Operations', () => {
     await expect(screen.getByText('1 pending change', { exact: false })).toBeVisible()
     await expect(screen.getByRole('gridcell', 'undo this row', { exact: false })).toBeVisible()
 
-    await browser.keyboard.press('ControlOrMeta+z')
+    await screen.keyboard.press('ControlOrMeta+z')
 
     await expect(screen.getByText('pending change', { exact: false })).not.toBeVisible()
     await expect(screen.getByRole('gridcell', 'undo this row', { exact: false })).not.toBeVisible()
     await expect(screen.getByRole('gridcell', 'existing row', { exact: false })).toBeVisible()
   })
 
-  test('undo reverts operations one at a time', async ({ screen, browser, ref }) => {
+  test('undo reverts operations one at a time', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_undo_multi`
     const columnName = 'name'
 
@@ -484,19 +484,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen.getByTestId('table-editor-insert-new-row').click()
     await screen.getByRole('menuitem', 'Insert row', { exact: false }).click()
@@ -510,19 +510,19 @@ test.describe('Queue Table Operations', () => {
 
     await expect(screen.getByText('2 pending changes', { exact: false })).toBeVisible()
 
-    await browser.keyboard.press('ControlOrMeta+z')
+    await screen.keyboard.press('ControlOrMeta+z')
 
     await expect(screen.getByText('1 pending change', { exact: false })).toBeVisible()
     await expect(screen.getByRole('gridcell', 'first row', { exact: false })).toBeVisible()
     await expect(screen.getByRole('gridcell', 'second row', { exact: false })).not.toBeVisible()
 
-    await browser.keyboard.press('ControlOrMeta+z')
+    await screen.keyboard.press('ControlOrMeta+z')
 
     await expect(screen.getByText('pending change', { exact: false })).not.toBeVisible()
     await expect(screen.getByRole('gridcell', 'first row', { exact: false })).not.toBeVisible()
   })
 
-  test('undo works for cell edits', async ({ screen, browser, ref }) => {
+  test('undo works for cell edits', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_undo_edit`
     const columnName = 'name'
 
@@ -535,19 +535,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await expect(screen.getByRole('gridcell', 'original value', { exact: false })).toBeVisible()
 
@@ -557,18 +557,18 @@ test.describe('Queue Table Operations', () => {
     const editor = screen.getByRole('textbox', /Editor content/)
     await expect(editor).toBeVisible()
     await editor.fill('edited value')
-    await browser.keyboard.press('Enter')
+    await screen.keyboard.press('Enter')
 
     await expect(screen.getByText('1 pending change', { exact: false })).toBeVisible()
 
-    await browser.keyboard.press('ControlOrMeta+z')
+    await screen.keyboard.press('ControlOrMeta+z')
 
     await expect(screen.getByText('pending change', { exact: false })).not.toBeVisible()
     await expect(screen.getByRole('gridcell', 'original value', { exact: false })).toBeVisible()
     await expect(screen.getByRole('gridcell', 'edited value', { exact: false })).not.toBeVisible()
   })
 
-  test('undo works for row deletes', async ({ screen, browser, ref }) => {
+  test('undo works for row deletes', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_undo_del`
     const columnName = 'name'
 
@@ -581,19 +581,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await expect(screen.getByRole('gridcell', 'row to keep', { exact: false })).toBeVisible()
 
@@ -603,13 +603,13 @@ test.describe('Queue Table Operations', () => {
 
     await expect(screen.getByText('1 pending change', { exact: false })).toBeVisible()
 
-    await browser.keyboard.press('ControlOrMeta+z')
+    await screen.keyboard.press('ControlOrMeta+z')
 
     await expect(screen.getByText('pending change', { exact: false })).not.toBeVisible()
     await expect(screen.getByRole('gridcell', 'row to keep', { exact: false })).toBeVisible()
   })
 
-  test('row deletes via context menu are queued', async ({ screen, browser, ref }) => {
+  test('row deletes via context menu are queued', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_row_delete`
     const columnName = 'name'
 
@@ -622,19 +622,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await expect(screen.getByRole('gridcell', 'row to delete', { exact: false })).toBeVisible()
 
@@ -659,7 +659,7 @@ test.describe('Queue Table Operations', () => {
     await expect(screen.getByText('0 records', { exact: false })).toBeVisible()
   })
 
-  test('row deletes can be cancelled', async ({ screen, browser, ref }) => {
+  test('row deletes can be cancelled', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_delete_cancel`
     const columnName = 'name'
 
@@ -672,19 +672,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     const cell = screen.getByRole('gridcell', 'should not be deleted', { exact: false })
     await cell.secondaryTap()
@@ -706,7 +706,7 @@ test.describe('Queue Table Operations', () => {
     await expect(screen.getByText('pending change', { exact: false })).not.toBeVisible()
   })
 
-  test('mixed operations (add, edit, delete) can be batched', async ({ screen, browser, ref }) => {
+  test('mixed operations (add, edit, delete) can be batched', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_mixed_ops`
     const columnName = 'name'
     await using _ = await withSetupCleanup(
@@ -721,25 +721,25 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     const cellToEdit = screen.getByRole('gridcell', 'row to edit', { exact: false })
     await cellToEdit.dblclick()
     const editor = screen.getByRole('textbox', /Editor content/)
     await editor.fill('edited row')
-    await browser.keyboard.press('Enter')
+    await screen.keyboard.press('Enter')
 
     const cellToDelete = screen.getByRole('gridcell', 'row to delete', { exact: false })
     await cellToDelete.secondaryTap()
@@ -770,7 +770,7 @@ test.describe('Queue Table Operations', () => {
 
   test('newly added row is preserved after deleting another row', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName = `${tableNamePrefix}_add_then_del`
@@ -785,19 +785,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     // Add a new row
     await screen.getByTestId('table-editor-insert-new-row').click()
@@ -833,7 +833,7 @@ test.describe('Queue Table Operations', () => {
 
   test('pending changes persist when switching between tables', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName1 = `${tableNamePrefix}_persist1`
@@ -851,19 +851,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName1}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen.getByTestId('table-editor-insert-new-row').click()
     await screen.getByRole('menuitem', 'Insert row', { exact: false }).click()
@@ -895,7 +895,7 @@ test.describe('Queue Table Operations', () => {
     await expect(screen.getByRole('gridcell', 'pending in table 2', { exact: false })).toBeVisible()
   })
 
-  test('pending row changes do not leak across tables', async ({ screen, browser, ref }) => {
+  test('pending row changes do not leak across tables', async ({ screen, context, ref }) => {
     const tableName1 = `${tableNamePrefix}_leak1`
     const tableName2 = `${tableNamePrefix}_leak2`
     const columnName = 'name'
@@ -911,19 +911,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName1}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen.getByTestId('table-editor-insert-new-row').click()
     await screen.getByRole('menuitem', 'Insert row', { exact: false }).click()
@@ -952,7 +952,7 @@ test.describe('Queue Table Operations', () => {
     ).not.toBeVisible()
   })
 
-  test('reverted cell edit clears the pending change', async ({ screen, browser, ref }) => {
+  test('reverted cell edit clears the pending change', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_revert_edit`
     const columnName = 'name'
 
@@ -965,19 +965,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await expect(screen.getByRole('gridcell', 'original value', { exact: false })).toBeVisible()
 
@@ -988,7 +988,7 @@ test.describe('Queue Table Operations', () => {
     const editor = screen.getByRole('textbox', /Editor content/)
     await expect(editor).toBeVisible()
     await editor.fill('changed value')
-    await browser.keyboard.press('Enter')
+    await screen.keyboard.press('Enter')
 
     await expect(screen.getByText('1 pending change', { exact: false })).toBeVisible()
 
@@ -999,7 +999,7 @@ test.describe('Queue Table Operations', () => {
     const editor2 = screen.getByRole('textbox', /Editor content/)
     await expect(editor2).toBeVisible()
     await editor2.fill('original value')
-    await browser.keyboard.press('Enter')
+    await screen.keyboard.press('Enter')
 
     // The pending change should be cleared since the value was reverted
     await expect(screen.getByText('pending change', { exact: false })).not.toBeVisible()
@@ -1007,7 +1007,7 @@ test.describe('Queue Table Operations', () => {
 
   test('editing multiple columns via side panel queues all changes', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName = `${tableNamePrefix}_multi_col`
@@ -1032,19 +1032,19 @@ test.describe('Queue Table Operations', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
-    await enableQueueOperations(browser)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
+    await enableQueueOperations(context)
     const tableLoadWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-public-'
     )
-    await browser.reload()
+    await screen.reload()
     await tableLoadWait
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await expect(screen.getByRole('gridcell', 'Alice', { exact: false })).toBeVisible()
     await expect(screen.getByRole('gridcell', 'Smith', { exact: false })).toBeVisible()
@@ -1094,7 +1094,7 @@ test.describe('Queue Table Operations', () => {
 test.describe('Queue Table Operations - queue identity fixes', () => {
   test('primary-key and column edits to the same row are saved together', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName = `${tableNamePrefix}_pk_col_edit`
@@ -1118,7 +1118,7 @@ test.describe('Queue Table Operations - queue identity fixes', () => {
       }
     )
 
-    await openTableWithQueueOperations({ screen, browser }, ref, tableName)
+    await openTableWithQueueOperations({ screen, context }, ref, tableName)
 
     const originalNameCell = screen.getByRole('gridcell', 'original pk row', { exact: false })
     await expect(
@@ -1159,7 +1159,7 @@ test.describe('Queue Table Operations - queue identity fixes', () => {
     ).toBeVisible()
 
     const saveWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=operation-queue-save',
@@ -1185,7 +1185,7 @@ test.describe('Queue Table Operations - queue identity fixes', () => {
     ).not.toBeVisible()
   })
 
-  test('primary-key edits can be reverted before saving', async ({ screen, browser, ref }) => {
+  test('primary-key edits can be reverted before saving', async ({ screen, context, ref }) => {
     const tableName = `${tableNamePrefix}_pk_revert`
 
     await using _ = await withSetupCleanup(
@@ -1204,7 +1204,7 @@ test.describe('Queue Table Operations - queue identity fixes', () => {
       }
     )
 
-    await openTableWithQueueOperations({ screen, browser }, ref, tableName)
+    await openTableWithQueueOperations({ screen, context }, ref, tableName)
 
     const originalIdCell = screen.getByRole('gridcell', '14001')
     await expect(
@@ -1249,7 +1249,7 @@ test.describe('Queue Table Operations - queue identity fixes', () => {
 
   test('primary-key edits keep rows distinct when another row takes the old key', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName = `${tableNamePrefix}_pk_take_old`
@@ -1275,7 +1275,7 @@ test.describe('Queue Table Operations - queue identity fixes', () => {
       }
     )
 
-    await openTableWithQueueOperations({ screen, browser }, ref, tableName)
+    await openTableWithQueueOperations({ screen, context }, ref, tableName)
 
     const aliceCell = screen.getByRole('gridcell', 'Alice keeps identity', { exact: false })
     await expect(aliceCell, 'Alice row should be visible before editing').toBeVisible()
@@ -1327,7 +1327,7 @@ test.describe('Queue Table Operations - queue identity fixes', () => {
     ).toBeVisible()
 
     const saveWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=operation-queue-save',
@@ -1353,7 +1353,7 @@ test.describe('Queue Table Operations - queue identity fixes', () => {
 
   test('deleting a newly inserted row removes it from pending changes', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName = `${tableNamePrefix}_pending_del`
@@ -1368,7 +1368,7 @@ test.describe('Queue Table Operations - queue identity fixes', () => {
       }
     )
 
-    await openTableWithQueueOperations({ screen, browser }, ref, tableName)
+    await openTableWithQueueOperations({ screen, context }, ref, tableName)
 
     await screen.getByTestId('table-editor-insert-new-row').click()
     await screen.getByRole('menuitem', 'Insert row', { exact: false }).click()
@@ -1426,7 +1426,7 @@ test.describe('Queue Table Operations - queue identity fixes', () => {
     ).not.toBeVisible()
 
     const saveWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=operation-queue-save',

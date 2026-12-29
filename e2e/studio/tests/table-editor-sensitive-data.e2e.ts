@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
-import { expect, type Screen } from 'e2e'
+import { expect } from 'e2e'
+import type { WebScreen } from '@e2e-dev/web'
 import type { Web } from './support/test.ts'
 
 import { createTable, dropTable, query } from '../utils/db/index.js'
@@ -36,15 +37,15 @@ const setupSensitiveFixture = async () => {
   }
 }
 
-const goToTable = async ({ screen, browser }: Web, ref: string, tableName: string) => {
-  await browser.goto(`/project/${ref}/editor?schema=public`)
-  const gridDataPromise = waitForGridDataToLoad(browser, ref)
+const goToTable = async ({ screen, context }: Web, ref: string, tableName: string) => {
+  await screen.navigate(`/project/${ref}/editor?schema=public`)
+  const gridDataPromise = waitForGridDataToLoad(context, ref)
   await screen.getByRole('button', `View ${tableName}`).click()
-  await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+  await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
   await gridDataPromise
 }
 
-const openColumnMenu = async (screen: Screen, colName: string) => {
+const openColumnMenu = async (screen: WebScreen, colName: string) => {
   await screen
     .getByRole('columnheader', colName, { exact: false })
     .getByRole('button', `Column ${colName} actions`, { exact: false })
@@ -54,11 +55,11 @@ const openColumnMenu = async (screen: Screen, colName: string) => {
 test.describe('table editor — sensitive data masking', () => {
   test('sensitive column shows masked value in grid by default', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupSensitiveFixture()
-    await goToTable({ screen, browser }, ref, fixture.tableName)
+    await goToTable({ screen, context }, ref, fixture.tableName)
 
     await expect(
       screen.getByRole('gridcell', PUBLIC_VALUE, { exact: false }),
@@ -78,34 +79,34 @@ test.describe('table editor — sensitive data masking', () => {
 
   test('column menu shows "Show data" only for sensitive columns', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupSensitiveFixture()
-    await goToTable({ screen, browser }, ref, fixture.tableName)
+    await goToTable({ screen, context }, ref, fixture.tableName)
 
     await openColumnMenu(screen, 'secret_col')
     await expect(
       screen.getByRole('menuitem', 'Show data', { exact: false }),
       '"Show data" should appear in the menu for a sensitive column'
     ).toBeVisible()
-    await browser.keyboard.press('Escape')
+    await screen.keyboard.press('Escape')
 
     await openColumnMenu(screen, 'public_col')
     await expect(
       screen.getByRole('menuitem', 'Show data', { exact: false }),
       '"Show data" should not appear for a non-sensitive column'
     ).not.toBeVisible()
-    await browser.keyboard.press('Escape')
+    await screen.keyboard.press('Escape')
   })
 
   test('"Show data" menu item is disabled while column is temporarily revealed', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupSensitiveFixture()
-    await goToTable({ screen, browser }, ref, fixture.tableName)
+    await goToTable({ screen, context }, ref, fixture.tableName)
 
     // Reveal the sensitive data
     await openColumnMenu(screen, 'secret_col')
@@ -124,16 +125,16 @@ test.describe('table editor — sensitive data masking', () => {
       '"Show data" menu item should be disabled while column is temporarily revealed'
     ).toBeDisabled({ timeout: 2000 })
 
-    await browser.keyboard.press('Escape')
+    await screen.keyboard.press('Escape')
   })
 
   test('sensitive data is automatically masked again after 5 seconds', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupSensitiveFixture()
-    await goToTable({ screen, browser }, ref, fixture.tableName)
+    await goToTable({ screen, context }, ref, fixture.tableName)
 
     // Reveal the sensitive data
     await openColumnMenu(screen, 'secret_col')
@@ -158,11 +159,11 @@ test.describe('table editor — sensitive data masking', () => {
 
   test('copying a cell from a sensitive column shows a warning toast', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupSensitiveFixture()
-    await goToTable({ screen, browser }, ref, fixture.tableName)
+    await goToTable({ screen, context }, ref, fixture.tableName)
 
     // Reveal first so there is actual text in the cell to right-click
     await openColumnMenu(screen, 'secret_col')
@@ -183,11 +184,11 @@ test.describe('table editor — sensitive data masking', () => {
 
   test('copying a row that contains a sensitive column shows a warning toast', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupSensitiveFixture()
-    await goToTable({ screen, browser }, ref, fixture.tableName)
+    await goToTable({ screen, context }, ref, fixture.tableName)
 
     const cell = screen.getByRole('gridcell', PUBLIC_VALUE, { exact: false })
     await cell.secondaryTap()

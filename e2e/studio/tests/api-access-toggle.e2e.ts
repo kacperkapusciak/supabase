@@ -1,4 +1,5 @@
-import { expect, type Screen } from 'e2e'
+import { expect } from 'e2e'
+import type { WebScreen } from '@e2e-dev/web'
 import type { Web } from './support/test.ts'
 
 import { dropTable, query } from '../utils/db/index.js'
@@ -60,8 +61,8 @@ async function verifyTablePrivileges(
  * Locates the API access toggle switch for Data API access.
  * Only present when creating or duplicating a table (not when editing).
  */
-function getApiAccessSwitch({ screen, browser }: Web) {
-  const dataApiSection = browser
+function getApiAccessSwitch({ screen }: Web) {
+  const dataApiSection = screen
     .locator('[data-testid="table-editor-side-panel"] div')
     .filter({ hasText: 'Data API access' })
     .filter({ has: screen.getByRole('switch') })
@@ -72,19 +73,19 @@ function getApiAccessSwitch({ screen, browser }: Web) {
  * Locates the "Manage access" link shown when editing an existing table.
  * Links out to the API settings page.
  */
-function getManageAccessLink(screen: Screen) {
+function getManageAccessLink(screen: WebScreen) {
   const sidePanel = screen.getByTestId('table-editor-side-panel')
   return sidePanel.getByRole('link', 'Manage access', { exact: false })
 }
 
 test.describe('API Access Toggle', () => {
-  test.beforeEach(async ({ browser, ref }) => {
-    const loadPromise = waitForTableToLoad(browser, ref)
-    await browser.goto(`/project/${ref}/editor?schema=public`)
+  test.beforeEach(async ({ screen, context, ref }) => {
+    const loadPromise = waitForTableToLoad(context, ref)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
     await loadPromise
   })
 
-  test('API access is default on for a new table', async ({ screen, browser, ref }) => {
+  test('API access is default on for a new table', async ({ screen, context, ref }) => {
     const tableName = `${TABLE_NAME_PREFIX}_default_on`
     await using _ = await withSetupCleanup(
       async () => {
@@ -102,12 +103,12 @@ test.describe('API Access Toggle', () => {
     await screen.getByTestId('table-name-input').fill(tableName)
 
     // Verify the toggle is checked by default
-    const toggle = getApiAccessSwitch({ screen, browser })
+    const toggle = getApiAccessSwitch({ screen, context })
     await expect(toggle).toBeChecked()
 
     // Create the table
     const createTablePromise = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=table-create'
@@ -124,7 +125,7 @@ test.describe('API Access Toggle', () => {
     // Dismiss toast to prevent it from blocking subsequent interactions
     await dismissToastsIfAny(screen)
 
-    await browser.locator('[data-testid="table-editor-side-panel"]').waitFor({ state: 'detached' })
+    await screen.locator('[data-testid="table-editor-side-panel"]').waitFor({ state: 'detached' })
 
     // Verify table was created
     await expect(
@@ -139,7 +140,7 @@ test.describe('API Access Toggle', () => {
     })
   })
 
-  test('can toggle API access off for a new table', async ({ screen, browser, ref }) => {
+  test('can toggle API access off for a new table', async ({ screen, context, ref }) => {
     const tableName = `${TABLE_NAME_PREFIX}_toggle_off`
     await using _ = await withSetupCleanup(
       async () => {
@@ -158,14 +159,14 @@ test.describe('API Access Toggle', () => {
     await screen.getByTestId('table-name-input').fill(tableName)
 
     // Toggle API access off
-    const toggle = getApiAccessSwitch({ screen, browser })
+    const toggle = getApiAccessSwitch({ screen, context })
     await expect(toggle).toBeChecked()
     await toggle.click()
     await expect(toggle, 'Toggle should be unchecked after clicking').not.toBeChecked()
 
     // Create the table
     const createTablePromise = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=table-create'
@@ -182,7 +183,7 @@ test.describe('API Access Toggle', () => {
     // Dismiss toast to prevent it from blocking subsequent interactions
     await dismissToastsIfAny(screen)
 
-    await browser.locator('[data-testid="table-editor-side-panel"]').waitFor({ state: 'detached' })
+    await screen.locator('[data-testid="table-editor-side-panel"]').waitFor({ state: 'detached' })
 
     // Verify table was created
     await expect(
@@ -199,7 +200,7 @@ test.describe('API Access Toggle', () => {
 
   test('shows Manage access link when editing an existing table', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName = `${TABLE_NAME_PREFIX}_edit`
@@ -216,7 +217,7 @@ test.describe('API Access Toggle', () => {
     await expect(screen.getByTestId('table-editor-side-panel')).toBeVisible()
     await screen.getByTestId('table-name-input').fill(tableName)
 
-    const createPromise = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=table-create')
+    const createPromise = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=table-create')
     await screen.getByRole('button', 'Save', { exact: false }).click()
     await createPromise
 
@@ -226,15 +227,15 @@ test.describe('API Access Toggle', () => {
     ).toBeVisible({ timeout: 15000 })
 
     await dismissToastsIfAny(screen)
-    await browser.locator('[data-testid="table-editor-side-panel"]').waitFor({ state: 'detached' })
+    await screen.locator('[data-testid="table-editor-side-panel"]').waitFor({ state: 'detached' })
     await expect(screen.getByRole('button', `View ${tableName}`)).toBeVisible()
 
     // Navigate back and open the edit panel
-    const loadPromise = waitForTableToLoad(browser, ref)
-    await browser.goto(`/project/${ref}/editor?schema=public`)
+    const loadPromise = waitForTableToLoad(context, ref)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
     await loadPromise
 
-    const navigationPromise = browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    const navigationPromise = screen.waitForURL(/\/editor\/\d+\?schema=public$/)
     await screen.getByRole('button', `View ${tableName}`).click()
     await navigationPromise
 
@@ -258,7 +259,7 @@ test.describe('API Access Toggle', () => {
 
   test('preserves API grants when editing non-privilege table properties', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName = `${TABLE_NAME_PREFIX}_preserve_grants`
@@ -276,10 +277,10 @@ test.describe('API Access Toggle', () => {
     await screen.getByTestId('table-name-input').fill(tableName)
 
     // Verify toggle is on by default
-    const toggle = getApiAccessSwitch({ screen, browser })
+    const toggle = getApiAccessSwitch({ screen, context })
     await expect(toggle).toBeChecked()
 
-    let createPromise = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=table-create')
+    let createPromise = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=table-create')
     await screen.getByRole('button', 'Save', { exact: false }).click()
     await createPromise
 
@@ -288,7 +289,7 @@ test.describe('API Access Toggle', () => {
       'Success toast should appear after table creation'
     ).toBeVisible({ timeout: 15000 })
 
-    await browser.locator('[data-testid="table-editor-side-panel"]').waitFor({ state: 'detached' })
+    await screen.locator('[data-testid="table-editor-side-panel"]').waitFor({ state: 'detached' })
     await expect(screen.getByRole('button', `View ${tableName}`)).toBeVisible()
 
     // Verify full privileges were granted
@@ -298,12 +299,12 @@ test.describe('API Access Toggle', () => {
     })
 
     // Step 2: Navigate back and edit only the description
-    let loadPromise = waitForTableToLoad(browser, ref)
-    await browser.goto(`/project/${ref}/editor?schema=public`)
+    let loadPromise = waitForTableToLoad(context, ref)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
     await loadPromise
 
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await openTableContextMenu(screen, tableName)
     await screen.getByRole('menuitem', 'Edit table', { exact: false }).click()
@@ -314,7 +315,7 @@ test.describe('API Access Toggle', () => {
       .getByPlaceholder('Optional', { exact: false })
     await descriptionInput.fill('Test description for grant preservation')
 
-    const updatePromise = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=table-update')
+    const updatePromise = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=table-update')
     await screen.getByRole('button', 'Save', { exact: false }).click()
     await updatePromise
 
@@ -323,7 +324,7 @@ test.describe('API Access Toggle', () => {
       'Success toast should appear after table update'
     ).toBeVisible({ timeout: 15000 })
 
-    await browser.locator('[data-testid="table-editor-side-panel"]').waitFor({ state: 'detached' })
+    await screen.locator('[data-testid="table-editor-side-panel"]').waitFor({ state: 'detached' })
 
     // Step 3: Verify the full privileges are unchanged after the description edit
     await verifyTablePrivileges('public', tableName, {

@@ -20,10 +20,10 @@
     "otpauth": "^9.4.1"
   },
   "devDependencies": {
-    "@e2e-dev/web": "^0.17.2",
+    "@e2e-dev/web": "0.18.0-nightly-20261228093446",
     "@faker-js/faker": "^10.6.0",
     "api-types": "workspace:*",
-    "e2e": "^0.26.1",
+    "e2e": "0.27.0-nightly-20261228093446",
     "tsx": "catalog:"
   }
 }

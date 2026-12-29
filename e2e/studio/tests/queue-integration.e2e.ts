@@ -5,8 +5,8 @@ import { queryAsAdmin } from './support/query-as-admin.ts'
 import { ensureExtensions } from './support/extensions.ts'
 import { test, withSetupCleanup } from './support/test.ts'
 
-const navigateToQueuesPage = async ({ screen, browser }: Web, ref: string) => {
-  await browser.goto(`/project/${ref}/integrations/queues/queues`)
+const navigateToQueuesPage = async ({ screen }: Web, ref: string) => {
+  await screen.navigate(`/project/${ref}/integrations/queues/queues`)
   // Wait for a stable header signal rather than the grid — the grid only
   // renders when at least one queue exists, and an empty list shows an
   // empty-state placeholder instead. Under workers=3 the Studio server
@@ -19,12 +19,8 @@ const navigateToQueuesPage = async ({ screen, browser }: Web, ref: string) => {
   })
 }
 
-const navigateToSingleQueuePage = async (
-  { screen, browser }: Web,
-  ref: string,
-  queueName: string
-) => {
-  await browser.goto(`/project/${ref}/integrations/queues/queues/${queueName}`)
+const navigateToSingleQueuePage = async ({ screen }: Web, ref: string, queueName: string) => {
+  await screen.navigate(`/project/${ref}/integrations/queues/queues/${queueName}`)
   await expect(screen.getByRole('grid')).toBeVisible({ timeout: 30000 })
 }
 
@@ -53,11 +49,11 @@ const sendMessageViaAPI = async (
 //   - nuqs's `?new=true` cleanup runs against the list pathname first:
 //     the URL stays on the list page, where the new row is visible instead.
 // Either signal counts as success — poll until one of them lands.
-const expectQueueCreated = async ({ screen, browser }: Web, queueName: string) => {
+const expectQueueCreated = async ({ screen }: Web, queueName: string) => {
   await expect
     .poll(
       async () => {
-        if ((await browser.url()).includes(`/queues/${queueName}`)) return true
+        if ((await screen.url()).includes(`/queues/${queueName}`)) return true
         return await screen.getByRole('row', new RegExp(`\\b${queueName}\\b`)).isVisible()
       },
       { timeout: 15000 }
@@ -70,17 +66,17 @@ test.describe('Queues Integration', () => {
     await ensureExtensions('CREATE EXTENSION IF NOT EXISTS pgmq;')
   })
 
-  test('can view queues page', async ({ screen, browser, ref }) => {
-    await navigateToQueuesPage({ screen, browser }, ref)
+  test('can view queues page', async ({ screen, context, ref }) => {
+    await navigateToQueuesPage({ screen, context }, ref)
 
     await expect(screen.getByRole('button', 'Create queue', { exact: false })).toBeVisible()
     await expect(screen.getByRole('button', 'Refresh', { exact: false })).toBeVisible()
     await expect(screen.getByPlaceholder('Search for a queue', { exact: false })).toBeVisible()
   })
 
-  test('can create a new queue', async ({ screen, browser, request, ref }) => {
+  test('can create a new queue', async ({ screen, context, request, ref }) => {
     const queueName = 'pw_queue_create'
-    await navigateToQueuesPage({ screen, browser }, ref)
+    await navigateToQueuesPage({ screen, context }, ref)
     await using _ = await withSetupCleanup(
       async () => {
         // Nothing — the test creates the queue via UI
@@ -101,12 +97,12 @@ test.describe('Queues Integration', () => {
 
     await expect(screen.getByText(/Successfully created queue/)).toBeVisible({ timeout: 10000 })
     await expect(dialog).toBeHidden({ timeout: 10000 })
-    await expectQueueCreated({ screen, browser }, queueName)
+    await expectQueueCreated({ screen, context }, queueName)
   })
 
-  test('can create an unlogged queue', async ({ screen, browser, request, ref }) => {
+  test('can create an unlogged queue', async ({ screen, context, request, ref }) => {
     const queueName = 'pw_queue_create_unlogged'
-    await navigateToQueuesPage({ screen, browser }, ref)
+    await navigateToQueuesPage({ screen, context }, ref)
     await using _ = await withSetupCleanup(
       async () => {
         // Nothing — the test creates the queue via UI
@@ -128,10 +124,10 @@ test.describe('Queues Integration', () => {
 
     await expect(screen.getByText(/Successfully created queue/)).toBeVisible({ timeout: 10000 })
     await expect(dialog).toBeHidden({ timeout: 10000 })
-    await expectQueueCreated({ screen, browser }, queueName)
+    await expectQueueCreated({ screen, context }, queueName)
   })
 
-  test('can delete a queue', async ({ screen, browser, request, ref }) => {
+  test('can delete a queue', async ({ screen, context, request, ref }) => {
     const queueName = 'pw_queue_delete'
     let shouldCleanup = true
     await using _ = await withSetupCleanup(
@@ -143,7 +139,7 @@ test.describe('Queues Integration', () => {
         await deleteQueueViaAPI(request, ref, queueName)
       }
     )
-    await navigateToSingleQueuePage({ screen, browser }, ref, queueName)
+    await navigateToSingleQueuePage({ screen, context }, ref, queueName)
 
     await screen.getByRole('button', 'Delete queue', { exact: false }).click()
     await expect(screen.getByRole('heading', 'Delete this queue', { exact: false })).toBeVisible()
@@ -151,11 +147,11 @@ test.describe('Queues Integration', () => {
     await screen.getByRole('button', `Delete queue ${queueName}`, { exact: false }).click()
 
     await expect(screen.getByText(/Successfully removed queue/)).toBeVisible({ timeout: 10000 })
-    await browser.waitForURL(/.*\/integrations\/queues\/queues$/)
+    await screen.waitForURL(/.*\/integrations\/queues\/queues$/)
     shouldCleanup = false
   })
 
-  test('can purge messages from a queue', async ({ screen, browser, request, ref }) => {
+  test('can purge messages from a queue', async ({ screen, context, request, ref }) => {
     const queueName = 'pw_queue_purge'
     await using _ = await withSetupCleanup(
       async () => {
@@ -167,7 +163,7 @@ test.describe('Queues Integration', () => {
         await deleteQueueViaAPI(request, ref, queueName)
       }
     )
-    await navigateToSingleQueuePage({ screen, browser }, ref, queueName)
+    await navigateToSingleQueuePage({ screen, context }, ref, queueName)
 
     await screen.getByRole('button', 'Purge messages', { exact: false }).click()
     await expect(screen.getByRole('heading', 'Purge this queue', { exact: false })).toBeVisible()
@@ -177,7 +173,7 @@ test.describe('Queues Integration', () => {
     await expect(screen.getByText(/Successfully purged queue/)).toBeVisible({ timeout: 10000 })
   })
 
-  test('can send a test message to a queue', async ({ screen, browser, request, ref }) => {
+  test('can send a test message to a queue', async ({ screen, context, request, ref }) => {
     const queueName = 'pw_queue_send_msg'
     await using _ = await withSetupCleanup(
       async () => {
@@ -187,7 +183,7 @@ test.describe('Queues Integration', () => {
         await deleteQueueViaAPI(request, ref, queueName)
       }
     )
-    await navigateToSingleQueuePage({ screen, browser }, ref, queueName)
+    await navigateToSingleQueuePage({ screen, context }, ref, queueName)
 
     await screen.getByRole('button', 'Add message', { exact: false }).first().click()
 

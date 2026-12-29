@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
-import { expect, type Screen } from 'e2e'
-import type { Browser } from '@e2e-dev/web'
+import { expect } from 'e2e'
+import type { WebContext, WebScreen } from '@e2e-dev/web'
 
 import { query } from '../utils/db/index.js'
 import { dropTable } from '../utils/db/queries.js'
@@ -64,27 +64,27 @@ const setupNestedFixture = async () => {
   }
 }
 
-const goToTableEditor = async (browser: Browser, ref: string) => {
+const goToTableEditor = async (context: WebContext, ref: string) => {
   const tableLoadWait = createApiResponseWaiter(
-    browser,
+    context,
     'pg-meta',
     ref,
     'query?key=entity-types-public-'
   )
-  await browser.goto(`/project/${ref}/editor?schema=public`)
+  await context.screen.navigate(`/project/${ref}/editor?schema=public`)
   await tableLoadWait
 }
 
-const entityRow = (screen: Screen, name: string) => screen.getByRole('button', `View ${name}`)
+const entityRow = (screen: WebScreen, name: string) => screen.getByRole('button', `View ${name}`)
 
 test.describe('table editor partitions', () => {
   test('only the parent is listed, and its partitions open in a second-level list', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupFlatFixture()
-    await goToTableEditor(browser, ref)
+    await goToTableEditor(context, ref)
 
     await expect(
       entityRow(screen, fixture.parent),
@@ -125,11 +125,11 @@ test.describe('table editor partitions', () => {
 
   test('nested partitions navigate down and back up one level at a time', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupNestedFixture()
-    await goToTableEditor(browser, ref)
+    await goToTableEditor(context, ref)
 
     await entityRow(screen, fixture.parent)
       .getByRole('button', /View \d+ partitions?/)

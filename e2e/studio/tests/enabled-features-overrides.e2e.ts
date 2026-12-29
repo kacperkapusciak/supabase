@@ -27,10 +27,10 @@ test.describe(
 
     test('UI hides the logs templates page when override disables logs:templates', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
-      await browser.route('**/api/enabled-features-overrides', async (route) => {
+      await context.route('**/api/enabled-features-overrides', async (route) => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -38,7 +38,7 @@ test.describe(
         })
       })
 
-      await browser.goto(`/project/${ref}/logs/explorer/templates`)
+      await screen.navigate(`/project/${ref}/logs/explorer/templates`)
 
       await expect(
         screen.getByText('Looking for something?'),

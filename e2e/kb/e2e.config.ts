@@ -8,8 +8,7 @@ export default defineConfig({
   targets: [
     {
       name: 'kb',
-      engine: web(),
-      app: { url: process.env.KB_E2E_BASE_URL || 'https://supabase.com' },
+      engine: web({ app: { url: process.env.KB_E2E_BASE_URL || 'https://supabase.com' } }),
     },
   ],
 })

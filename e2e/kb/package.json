@@ -11,8 +11,8 @@
     "@playwright/test": "^1.65.1"
   },
   "devDependencies": {
-    "@e2e-dev/web": "^0.17.2",
+    "@e2e-dev/web": "0.18.0-nightly-20261228093446",
     "@types/node": "catalog:",
-    "e2e": "^0.26.1"
+    "e2e": "0.27.0-nightly-20261228093446"
   }
 }

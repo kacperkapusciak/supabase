@@ -16,11 +16,13 @@ export default defineConfig({
   targets: [
     {
       name: 'studio',
-      engine: web({ reducedMotion: 'reduce' }),
-      app: {
-        url: env.STUDIO_URL,
-        permissions: { 'clipboard-read': 'grant', 'clipboard-write': 'grant' },
-      },
+      engine: web({
+        reducedMotion: 'reduce',
+        app: {
+          url: env.STUDIO_URL,
+          permissions: { 'clipboard-read': 'grant', 'clipboard-write': 'grant' },
+        },
+      }),
     },
   ],
 })

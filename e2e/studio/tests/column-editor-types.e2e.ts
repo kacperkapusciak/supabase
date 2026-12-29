@@ -15,7 +15,7 @@ const getTableId = async (tableName: string): Promise<number> => {
 test.describe('column editor complex types', () => {
   test('editing an array column preserves its type and displays it as type[]', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName = 'pw_ct_arr_rt'
@@ -34,9 +34,9 @@ test.describe('column editor complex types', () => {
       () => query(`drop table if exists public.${tableName} cascade;`)
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen
       .getByRole('columnheader', colName, { exact: false })
@@ -61,7 +61,7 @@ test.describe('column editor complex types', () => {
 
     // Make an unrelated change and save - this must not corrupt the column's type.
     await columnEditor.getByLabel('Description', { exact: false }).fill('an array column')
-    const updatePromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=column-update', {
+    const updatePromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=column-update', {
       method: 'POST',
     })
     await columnEditor.getByRole('button', 'Save', { exact: false }).click()
@@ -71,7 +71,7 @@ test.describe('column editor complex types', () => {
     // Verify the type survived the round trip via the Database > Tables column list,
     // which renders `displayColumnType` - arrays should show as `type[]`.
     const tableId = await getTableId(tableName)
-    await browser.goto(`/project/${ref}/database/tables/${tableId}`)
+    await screen.navigate(`/project/${ref}/database/tables/${tableId}`)
     await expect(
       screen.getByRole('row', colName, { exact: false }).getByText('int4[]'),
       'Array column should display as int4[] in the table columns list'
@@ -80,7 +80,7 @@ test.describe('column editor complex types', () => {
 
   test('editing a non-public-schema enum column preserves its schema-qualified type', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const tableName = 'pw_ct_enum_rt'
@@ -109,9 +109,9 @@ test.describe('column editor complex types', () => {
         `)
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
     await screen.getByRole('button', `View ${tableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen
       .getByRole('columnheader', colName, { exact: false })
@@ -132,7 +132,7 @@ test.describe('column editor complex types', () => {
     await columnEditor
       .getByLabel('Description', { exact: false })
       .fill('a cross-schema enum column')
-    const updatePromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=column-update', {
+    const updatePromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=column-update', {
       method: 'POST',
     })
     await columnEditor.getByRole('button', 'Save', { exact: false }).click()
@@ -140,7 +140,7 @@ test.describe('column editor complex types', () => {
     await expect(columnEditor).not.toBeVisible()
 
     const tableId = await getTableId(tableName)
-    await browser.goto(`/project/${ref}/database/tables/${tableId}`)
+    await screen.navigate(`/project/${ref}/database/tables/${tableId}`)
     await expect(
       screen.getByRole('row', colName, { exact: false }).getByText(qualifiedType),
       'Enum column from a non-public schema should display schema-qualified'
@@ -149,7 +149,7 @@ test.describe('column editor complex types', () => {
 
   test('FK selector flags a mismatch between an array column and a scalar column of the same base type', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const sourceTableName = 'pw_ct_fk_arr_mismatch_src'
@@ -176,9 +176,9 @@ test.describe('column editor complex types', () => {
         `)
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
     await screen.getByRole('button', `View ${sourceTableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen
       .getByRole('button', `View ${sourceTableName}`)
@@ -186,7 +186,7 @@ test.describe('column editor complex types', () => {
       .click()
     await screen.getByRole('menuitem', 'Edit table', { exact: false }).click()
 
-    const tableQueryPromise = waitForApiResponseWithTimeout(browser, (response) =>
+    const tableQueryPromise = waitForApiResponseWithTimeout(context, (response) =>
       response.url.includes(`table-public-${targetTableName}`)
     )
     await screen.getByRole('button', 'Add foreign key relation', { exact: false }).click()
@@ -212,7 +212,7 @@ test.describe('column editor complex types', () => {
 
   test('FK selector flags a mismatch between same-named enums from different schemas', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const sourceTableName = 'pw_ct_fk_enum_mismatch_src'
@@ -250,9 +250,9 @@ test.describe('column editor complex types', () => {
         `)
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
     await screen.getByRole('button', `View ${sourceTableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen
       .getByRole('button', `View ${sourceTableName}`)
@@ -260,7 +260,7 @@ test.describe('column editor complex types', () => {
       .click()
     await screen.getByRole('menuitem', 'Edit table', { exact: false }).click()
 
-    const tableQueryPromise = waitForApiResponseWithTimeout(browser, (response) =>
+    const tableQueryPromise = waitForApiResponseWithTimeout(context, (response) =>
       response.url.includes(`table-public-${targetTableName}`)
     )
     await screen.getByRole('button', 'Add foreign key relation', { exact: false }).click()
@@ -286,7 +286,7 @@ test.describe('column editor complex types', () => {
 
   test('FK selector allows and creates a relation between two matching array columns', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const sourceTableName = 'pw_ct_fk_arr_match_src'
@@ -313,9 +313,9 @@ test.describe('column editor complex types', () => {
         `)
     )
 
-    await browser.goto(`/project/${ref}/editor?schema=public`)
+    await screen.navigate(`/project/${ref}/editor?schema=public`)
     await screen.getByRole('button', `View ${sourceTableName}`).click()
-    await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+    await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
 
     await screen
       .getByRole('button', `View ${sourceTableName}`)
@@ -323,7 +323,7 @@ test.describe('column editor complex types', () => {
       .click()
     await screen.getByRole('menuitem', 'Edit table', { exact: false }).click()
 
-    const tableQueryPromise = waitForApiResponseWithTimeout(browser, (response) =>
+    const tableQueryPromise = waitForApiResponseWithTimeout(context, (response) =>
       response.url.includes(`table-public-${targetTableName}`)
     )
     await screen.getByRole('button', 'Add foreign key relation', { exact: false }).click()
@@ -345,7 +345,7 @@ test.describe('column editor complex types', () => {
     const saveButton = screen.getByRole('button', 'Save', { exact: false }).last()
     await expect(saveButton).toBeEnabled()
 
-    const fkCreatePromise = waitForApiResponseWithTimeout(browser, (response) =>
+    const fkCreatePromise = waitForApiResponseWithTimeout(context, (response) =>
       response.url.includes('query?key=')
     )
     await saveButton.click()
@@ -358,7 +358,7 @@ test.describe('column editor complex types', () => {
     ).not.toBeVisible()
 
     const saveTablePromise = waitForApiResponseWithTimeout(
-      browser,
+      context,
       (response) => response.url.includes('query?key=table-update'),
       30000
     )

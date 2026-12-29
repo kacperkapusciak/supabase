@@ -22,11 +22,11 @@ test.describe('WWW content pages', () => {
     test(
       `${pagePath} loads and passes enforced a11y rules`,
       { tags: ['a11y'] },
-      async ({ browser }) => {
-        await installAxe(browser, import.meta.url)
-        expect(await openPage(browser, pagePath)).toBeOK()
+      async ({ context }) => {
+        await installAxe(context, import.meta.url)
+        expect(await openPage(context, pagePath)).toBeOK()
 
-        const { violations } = await scanResults(browser, { rules: ENFORCED_RULES })
+        const { violations } = await scanResults(context, { rules: ENFORCED_RULES })
 
         expect(
           violationIds(violations),

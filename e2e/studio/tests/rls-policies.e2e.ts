@@ -1,5 +1,5 @@
 import { expect } from 'e2e'
-import type { Browser } from '@e2e-dev/web'
+import type { WebContext } from '@e2e-dev/web'
 
 import { createTableWithRLS, dropTable } from '../utils/db/queries.js'
 import { test, withSetupCleanup } from './support/test.ts'
@@ -8,15 +8,15 @@ import { createApiResponseWaiter } from './support/wait-for-response.ts'
 /**
  * Helper function to navigate to policies page and wait for it to load
  */
-const navigateToPoliciesPage = async (browser: Browser, ref: string) => {
-  const wait = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=policies')
-  await browser.goto(`/project/${ref}/database/policies`)
+const navigateToPoliciesPage = async (context: WebContext, ref: string) => {
+  const wait = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=policies')
+  await context.screen.navigate(`/project/${ref}/database/policies`)
   await wait
 }
 
 test.describe('RLS Policies', () => {
   test.describe('Policies Page', () => {
-    test('should display policies page correctly', async ({ screen, browser, ref }) => {
+    test('should display policies page correctly', async ({ screen, context, ref }) => {
       const policyTableName = 'pw_rls_policy_test_table'
       await using _ = await withSetupCleanup(
         async () => {
@@ -26,7 +26,7 @@ test.describe('RLS Policies', () => {
           await dropTable(policyTableName)
         }
       )
-      await navigateToPoliciesPage(browser, ref)
+      await navigateToPoliciesPage(context, ref)
 
       // Check page elements
       await expect(screen.getByRole('heading', 'Policies', { exact: false })).toBeVisible()
@@ -46,7 +46,7 @@ test.describe('RLS Policies', () => {
       await expect(screen.getByText(policyTableName, { exact: false })).toBeVisible()
     })
 
-    test('should filter tables and policies by search', async ({ screen, browser, ref }) => {
+    test('should filter tables and policies by search', async ({ screen, context, ref }) => {
       const policyTableName = 'pw_rls_policy_filter_table'
       await using _ = await withSetupCleanup(
         async () => {
@@ -56,7 +56,7 @@ test.describe('RLS Policies', () => {
           await dropTable(policyTableName)
         }
       )
-      await navigateToPoliciesPage(browser, ref)
+      await navigateToPoliciesPage(context, ref)
 
       const searchInput = screen.getByPlaceholder('Filter tables and policies', { exact: false })
 
@@ -70,8 +70,8 @@ test.describe('RLS Policies', () => {
       await searchInput.fill('')
     })
 
-    test('should switch between schemas', async ({ screen, browser, ref }) => {
-      await navigateToPoliciesPage(browser, ref)
+    test('should switch between schemas', async ({ screen, context, ref }) => {
+      await navigateToPoliciesPage(context, ref)
 
       // Click schema selector
       await screen.getByRole('combobox', 'Schema public', { exact: false }).click()
@@ -92,7 +92,7 @@ test.describe('RLS Policies', () => {
   test.describe('Table editor RLS badge', () => {
     test('shows Unrestricted badge when RLS is disabled for public table', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const policyTableName = 'pw_rls_policy_unrestricted_table'
@@ -105,7 +105,7 @@ test.describe('RLS Policies', () => {
         }
       )
       // First, ensure RLS is disabled for the test table via the Policies page
-      await navigateToPoliciesPage(browser, ref)
+      await navigateToPoliciesPage(context, ref)
 
       // Wait for the test table row to appear in the policies list
       await expect(
@@ -132,7 +132,7 @@ test.describe('RLS Policies', () => {
           'This table will become publicly readable and writable. Anyone can view, add, update, or delete data in this table, and existing RLS policies will no longer apply.'
         )
         await expect(
-          browser
+          screen
             .locator('[role=\"alertdialog\"] span.font-medium.text-foreground')
             .filter({ hasText: 'Anyone can view, add, update, or delete data in this table' }),
           'Key risk phrase should be visually emphasized'
@@ -155,7 +155,7 @@ test.describe('RLS Policies', () => {
       }
 
       // Navigate to the table editor for the public schema so we can see the sidebar badge
-      await browser.goto(`/project/${ref}/editor?schema=public`)
+      await screen.navigate(`/project/${ref}/editor?schema=public`)
 
       // In the table sidebar, the test table should have an "Unrestricted" badge
       const tableRow = screen.getByRole('button', `View ${policyTableName}`, { exact: false })
@@ -182,7 +182,7 @@ test.describe('RLS Policies', () => {
   })
 
   test.describe('Create RLS Policy', () => {
-    test('should create a SELECT policy successfully', async ({ screen, browser, ref }) => {
+    test('should create a SELECT policy successfully', async ({ screen, context, ref }) => {
       const policyTableName = 'pw_rls_policy_select_table'
       const policySelectName = 'pw_test_select_policy'
       await using _ = await withSetupCleanup(
@@ -193,7 +193,7 @@ test.describe('RLS Policies', () => {
           await dropTable(policyTableName)
         }
       )
-      await navigateToPoliciesPage(browser, ref)
+      await navigateToPoliciesPage(context, ref)
 
       // Find the test table and click "Create policy"
       await screen.getByTestId(`${policyTableName}-create-policy`).click()
@@ -220,7 +220,7 @@ test.describe('RLS Policies', () => {
 
       // Fill in USING clause - allow all access
       await screen.getByRole('textbox', /Editor content/i).focus()
-      await browser.keyboard.type('true')
+      await screen.keyboard.type('true')
 
       // Save policy
       await screen.getByRole('button', 'Save policy', { exact: false }).click()
@@ -235,14 +235,14 @@ test.describe('RLS Policies', () => {
       await expect(screen.getByRole('button', policySelectName)).toBeVisible()
 
       // Verify policy details
-      const policyCode = browser.locator(`tr:has-text("${policySelectName}") code`)
+      const policyCode = screen.locator(`tr:has-text("${policySelectName}") code`)
       await expect(policyCode.filter({ hasText: /^SELECT$/ })).toBeVisible()
       await expect(policyCode.filter({ hasText: /^public$/ })).toBeVisible()
     })
 
     test('should create an INSERT policy with authenticated role', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const policyTableName = 'pw_rls_policy_insert_table'
@@ -255,7 +255,7 @@ test.describe('RLS Policies', () => {
           await dropTable(policyTableName)
         }
       )
-      await navigateToPoliciesPage(browser, ref)
+      await navigateToPoliciesPage(context, ref)
 
       // Open create policy dialog
       await screen.getByTestId(`${policyTableName}-create-policy`).click()
@@ -278,11 +278,11 @@ test.describe('RLS Policies', () => {
       await screen.getByRole('option', 'authenticated', { exact: false }).click()
 
       // Close the dropdown
-      await browser.keyboard.press('Escape')
+      await screen.keyboard.press('Escape')
 
       // Fill in WITH CHECK clause - allow all inserts
       await screen.getByRole('textbox', /Editor content/i).focus()
-      await browser.keyboard.type('true')
+      await screen.keyboard.type('true')
 
       // Save policy
       await screen.getByRole('button', 'Save policy', { exact: false }).click()
@@ -296,14 +296,14 @@ test.describe('RLS Policies', () => {
 
       // Verify policy appears with correct details
       await expect(screen.getByRole('button', policyInsertName)).toBeVisible()
-      const policyCode = browser.locator(`tr:has-text("${policyInsertName}") code`)
+      const policyCode = screen.locator(`tr:has-text("${policyInsertName}") code`)
       await expect(policyCode.filter({ hasText: /^INSERT$/ })).toBeVisible()
       await expect(policyCode.filter({ hasText: /^authenticated$/ })).toBeVisible()
     })
 
     test('should create an UPDATE policy with custom condition', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const policyTableName = 'pw_rls_policy_update_table'
@@ -316,7 +316,7 @@ test.describe('RLS Policies', () => {
           await dropTable(policyTableName)
         }
       )
-      await navigateToPoliciesPage(browser, ref)
+      await navigateToPoliciesPage(context, ref)
 
       // Open create policy dialog
       await screen.getByTestId(`${policyTableName}-create-policy`).click()
@@ -337,19 +337,19 @@ test.describe('RLS Policies', () => {
       // Select authenticated role
       await screen.getByRole('combobox', 'Target Roles', { exact: false }).click()
       await screen.getByRole('option', 'authenticated', { exact: false }).click()
-      await browser.keyboard.press('Escape')
+      await screen.keyboard.press('Escape')
 
       await screen
         .getByRole('textbox', /Editor content/i)
         .nth(0)
         .focus()
-      await browser.keyboard.type('true')
+      await screen.keyboard.type('true')
       // Fill in USING clause (UPDATE has both USING and WITH CHECK editors, so use first)
       await screen
         .getByRole('textbox', /Editor content/i)
         .nth(1)
         .focus()
-      await browser.keyboard.type('true')
+      await screen.keyboard.type('true')
 
       // Save policy
       await screen.getByRole('button', 'Save policy', { exact: false }).click()
@@ -363,11 +363,11 @@ test.describe('RLS Policies', () => {
 
       // Verify policy appears
       await expect(screen.getByRole('button', policyUpdateName)).toBeVisible()
-      const policyCode = browser.locator(`tr:has-text("${policyUpdateName}") code`)
+      const policyCode = screen.locator(`tr:has-text("${policyUpdateName}") code`)
       await expect(policyCode.filter({ hasText: /^UPDATE$/ })).toBeVisible()
     })
 
-    test('should create a DELETE policy', async ({ screen, browser, ref }) => {
+    test('should create a DELETE policy', async ({ screen, context, ref }) => {
       const policyTableName = 'pw_rls_policy_delete_table'
       const policyDeleteName = 'pw_test_delete_policy'
       await using _ = await withSetupCleanup(
@@ -378,7 +378,7 @@ test.describe('RLS Policies', () => {
           await dropTable(policyTableName)
         }
       )
-      await navigateToPoliciesPage(browser, ref)
+      await navigateToPoliciesPage(context, ref)
 
       // Open create policy dialog
       await screen.getByTestId(`${policyTableName}-create-policy`).click()
@@ -399,11 +399,11 @@ test.describe('RLS Policies', () => {
       // Select authenticated role
       await screen.getByRole('combobox', 'Target Roles', { exact: false }).click()
       await screen.getByRole('option', 'authenticated', { exact: false }).click()
-      await browser.keyboard.press('Escape')
+      await screen.keyboard.press('Escape')
 
       // Fill in USING clause
       await screen.getByRole('textbox', /Editor content/i).focus()
-      await browser.keyboard.type('true')
+      await screen.keyboard.type('true')
 
       // Save policy
       await screen.getByRole('button', 'Save policy', { exact: false }).click()
@@ -417,11 +417,11 @@ test.describe('RLS Policies', () => {
 
       // Verify policy appears
       await expect(screen.getByRole('button', policyDeleteName)).toBeVisible()
-      const policyCode = browser.locator(`tr:has-text("${policyDeleteName}") code`)
+      const policyCode = screen.locator(`tr:has-text("${policyDeleteName}") code`)
       await expect(policyCode.filter({ hasText: /^DELETE$/ })).toBeVisible()
     })
 
-    test('should cancel policy creation', async ({ screen, browser, ref }) => {
+    test('should cancel policy creation', async ({ screen, context, ref }) => {
       const policyTableName = 'pw_rls_policy_cancel_table'
       await using _ = await withSetupCleanup(
         async () => {
@@ -431,7 +431,7 @@ test.describe('RLS Policies', () => {
           await dropTable(policyTableName)
         }
       )
-      await navigateToPoliciesPage(browser, ref)
+      await navigateToPoliciesPage(context, ref)
 
       // Open create policy dialog
       await screen.getByTestId(`${policyTableName}-create-policy`).click()

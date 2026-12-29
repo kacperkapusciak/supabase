@@ -1,19 +1,19 @@
 import { expect } from 'e2e'
-import type { Browser } from '@e2e-dev/web'
+import type { WebContext } from '@e2e-dev/web'
 
 export const expectClipboardValue = ({
-  browser,
+  context,
   value,
   exact = false,
   timeout = 2000,
 }: {
-  browser: Browser
+  context: WebContext
   value: string
   exact?: boolean
   timeout?: number
 }) =>
   expect(async () => {
-    const clipboard = await browser.evaluate(() => navigator.clipboard.readText())
+    const clipboard = await context.screen.evaluate(() => navigator.clipboard.readText())
     if (exact) {
       expect(clipboard).toEqual(value)
     } else {

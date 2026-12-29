@@ -1,4 +1,4 @@
-import type { Browser } from '@e2e-dev/web'
+import type { WebContext } from '@e2e-dev/web'
 
 import {
   docsOwnedLinkTargets,
@@ -8,15 +8,15 @@ import {
 } from '../../utils/docs-links.ts'
 
 export async function collectDocsOwnedLinks(
-  browser: Browser,
+  context: WebContext,
   baseURL: string
 ): Promise<LinkTarget[]> {
-  const hrefs = await browser.evaluate(
+  const hrefs = await context.screen.evaluate(
     (selector) =>
       [...document.querySelectorAll(selector)].map((anchor) => anchor.getAttribute('href') ?? ''),
     `${GUIDE_ARTICLE_SELECTOR} a[href]`
   )
-  return docsOwnedLinkTargets(hrefs, await browser.url(), baseURL)
+  return docsOwnedLinkTargets(hrefs, await context.screen.url(), baseURL)
 }
 
 const linkChecks = new Map<string, Promise<LinkCheckResult>>()
@@ -25,14 +25,14 @@ const linkChecks = new Map<string, Promise<LinkCheckResult>>()
 // resolves the same way opening it does. Reading the body is slow for large reference pages, so
 // only do it when an anchor needs it.
 export function checkLinkFromBrowser(
-  browser: Browser,
+  context: WebContext,
   url: string,
   withAnchors: boolean
 ): Promise<LinkCheckResult> {
   const key = `${withAnchors}:${url}`
   let check = linkChecks.get(key) ?? (withAnchors ? undefined : linkChecks.get(`true:${url}`))
   if (!check) {
-    check = browser.evaluate(
+    check = context.screen.evaluate(
       async ({ linkUrl, readAnchors, articleSelector }) => {
         try {
           const response = await fetch(linkUrl)

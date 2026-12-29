@@ -31,14 +31,18 @@ test.describe('Docs owned pages', { parallel: true }, () => {
   })
 
   for (const pagePath of pagePaths) {
-    test(`${pagePath} loads and docs-owned article links resolve`, async ({ app, browser }) => {
-      expect(await openPage(browser, pagePath)).toBeOK()
+    test(`${pagePath} loads and docs-owned article links resolve`, async ({
+      app,
+      screen,
+      context,
+    }) => {
+      expect(await openPage(context, pagePath)).toBeOK()
       await expect(
-        browser.locator(GUIDE_ARTICLE_SELECTOR),
+        screen.locator(GUIDE_ARTICLE_SELECTOR),
         'Page article should be present'
       ).toBeVisible()
 
-      const links = await collectDocsOwnedLinks(browser, app.baseUrl!)
+      const links = await collectDocsOwnedLinks(context, app.baseUrl!)
       const anchoredUrls = new Set(links.filter((link) => link.anchor).map((link) => link.url))
       const urls = [...new Set(links.map((link) => link.url))]
 
@@ -47,7 +51,7 @@ test.describe('Docs owned pages', { parallel: true }, () => {
       await Promise.all(
         Array.from({ length: LINK_CHECK_CONCURRENCY }, async () => {
           for (let url = queue.shift(); url; url = queue.shift()) {
-            results.set(url, await checkLinkFromBrowser(browser, url, anchoredUrls.has(url)))
+            results.set(url, await checkLinkFromBrowser(context, url, anchoredUrls.has(url)))
           }
         })
       )
@@ -80,26 +84,26 @@ test.describe('Docs owned pages', { parallel: true }, () => {
     test(
       `${pagePath} has no blocking accessibility violations`,
       { tags: ['a11y'], timeout: 120_000 },
-      async ({ browser }) => {
+      async ({ screen, context }) => {
         const include = GUIDE_ARTICLE_SELECTOR
-        await installAxe(browser, import.meta.url)
+        await installAxe(context, import.meta.url)
 
-        const response = await openPage(browser, pagePath)
+        const response = await openPage(context, pagePath)
         expect(response).toBeOK()
 
-        await settleForAxe(browser)
+        await settleForAxe(context)
         await expect(
-          browser.locator(include),
+          screen.locator(include),
           `No article matching "${include}" on ${pagePath}. This suite covers guides; ` +
             'other routes have no article element to scan.'
         ).toBeVisible()
 
-        const reported = await scanResults(browser, {
+        const reported = await scanResults(context, {
           tags: WCAG_TAGS,
           excludeRules: EXCLUDED_RULES,
           include,
         })
-        const enforced = await scanResults(browser, { rules: ENFORCED_RULES })
+        const enforced = await scanResults(context, { rules: ENFORCED_RULES })
         const byRule = new Map(
           [
             ...reported.violations,
@@ -109,12 +113,12 @@ test.describe('Docs owned pages', { parallel: true }, () => {
         )
         const result: A11yScanResult = {
           surface: pagePath,
-          url: await browser.url(),
+          url: await screen.url(),
           include,
           excludedRules: EXCLUDED_RULES,
           loaded: true,
           status: response.status,
-          elementCount: await browser.evaluate(
+          elementCount: await screen.evaluate(
             (selector) => document.querySelector(selector)?.querySelectorAll('*').length ?? 0,
             include
           ),

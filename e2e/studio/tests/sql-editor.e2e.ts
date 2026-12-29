@@ -1,7 +1,7 @@
 import { setTimeout } from 'node:timers/promises'
 import fs from 'fs'
 import { expect } from 'e2e'
-import type { Browser, WebRoute } from '@e2e-dev/web'
+import type { WebContext, WebRoute } from '@e2e-dev/web'
 import type { Web } from './support/test.ts'
 
 import { env } from '../env.config.js'
@@ -13,9 +13,12 @@ import { waitForApiResponseWithTimeout } from './support/wait-for-response-with-
 import { waitForApiResponse } from './support/wait-for-response.ts'
 import { recordRequests } from './support/record-requests.ts'
 
-const pasteText = async (browser: Browser, text: string) => {
-  await browser.evaluate((text) => navigator.clipboard.writeText(text).then(() => null), text)
-  await browser.keyboard.press('ControlOrMeta+KeyV')
+const pasteText = async (context: WebContext, text: string) => {
+  await context.screen.evaluate(
+    (text) => navigator.clipboard.writeText(text).then(() => null),
+    text
+  )
+  await context.screen.keyboard.press('ControlOrMeta+KeyV')
 }
 
 const sqlSnippetName = 'pw_sql_snippet'
@@ -41,7 +44,7 @@ const newSqlSnippetName = 'Untitled query'
  *
  */
 
-const deleteSqlSnippet = async ({ screen, browser }: Web, ref: string, sqlSnippetName: string) => {
+const deleteSqlSnippet = async ({ screen, context }: Web, ref: string, sqlSnippetName: string) => {
   const privateSnippet = screen.getByLabel('private-snippets', { exact: false })
   await privateSnippet.getByText(sqlSnippetName, { exact: false }).last().secondaryTap()
   await screen.getByRole('menuitem', 'Delete query', { exact: false }).click()
@@ -49,15 +52,15 @@ const deleteSqlSnippet = async ({ screen, browser }: Web, ref: string, sqlSnippe
     screen.getByRole('heading', 'Confirm to delete query', { exact: false })
   ).toBeVisible()
   await screen.getByRole('button', 'Delete 1 query', { exact: false }).click()
-  await waitForApiResponse(browser, 'projects', ref, 'content', { method: 'DELETE' })
+  await waitForApiResponse(context, 'projects', ref, 'content', { method: 'DELETE' })
   await setTimeout(500)
 }
 
-const deleteFolder = async ({ screen, browser }: Web, ref: string, folderName: string) => {
+const deleteFolder = async ({ screen, context }: Web, ref: string, folderName: string) => {
   await screen.getByText(folderName).secondaryTap()
   await screen.getByRole('menuitem', 'Delete folder', { exact: false }).click()
   await screen.getByRole('button', 'Delete folder', { exact: false }).click()
-  await waitForApiResponse(browser, 'projects', ref, 'content/folders', {
+  await waitForApiResponse(context, 'projects', ref, 'content/folders', {
     method: 'DELETE',
   })
 }
@@ -70,41 +73,41 @@ test.describe(
       'This test does not work in hosted environments. Self hosted mode is supported.',
   },
   () => {
-    test.beforeEach(async ({ browser, ref }) => {
+    test.beforeEach(async ({ screen, context, ref }) => {
       test.setTimeout(60000)
 
       // Reloading to discard an unsaved snippet opens a beforeunload dialog
-      await browser.onDialog('accept')
+      await context.onDialog('accept')
 
       // intercept AI title generation to prevent flaky tests
-      await browser.route('**/dashboard/api/ai/sql/title-v2', async (route) => {
+      await context.route('**/dashboard/api/ai/sql/title-v2', async (route) => {
         await route.abort()
       })
 
-      await browser.goto(`/project/${ref}/sql/new?skip=true`)
+      await screen.navigate(`/project/${ref}/sql/new?skip=true`)
       // this is required to load the connection string
       if (!isCLI()) {
         await waitForApiResponseWithTimeout(
-          browser,
+          context,
           (response) => response.url.includes('profile/permissions'),
           3000
         )
         await waitForApiResponseWithTimeout(
-          browser,
+          context,
           (response) => response.url.includes('profile'),
           3000
         )
       }
     })
 
-    test.afterEach(async ({ screen, browser, ref }) => {
+    test.afterEach(async ({ screen, context, ref }) => {
       if ((await screen.getByLabel('private-snippets', { exact: false }).count()) === 0) {
         return
       }
 
       if (isCLI()) {
         //  In self-hosted environments, we don't have access to the supabase platform, reloading would clear/reset all the sql snippets.
-        await browser.reload()
+        await screen.reload()
         return
       }
 
@@ -112,7 +115,7 @@ test.describe(
       const privateSnippet = screen.getByLabel('private-snippets', { exact: false })
       let privateSnippetText = await privateSnippet.textContent()
       while (privateSnippetText?.includes(newSqlSnippetName)) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
         privateSnippetText =
           (await screen.getByLabel('private-snippets', { exact: false }).count()) > 0
             ? await privateSnippet.textContent()
@@ -120,7 +123,7 @@ test.describe(
       }
 
       while (privateSnippetText?.includes(sqlSnippetName)) {
-        await deleteSqlSnippet({ screen, browser }, ref, sqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, sqlSnippetName)
         privateSnippetText =
           (await screen.getByLabel('private-snippets', { exact: false }).count()) > 0
             ? await privateSnippet.textContent()
@@ -128,13 +131,13 @@ test.describe(
       }
     })
 
-    test('should check if SQL editor is working as expected', async ({ screen, browser, ref }) => {
+    test('should check if SQL editor is working as expected', async ({ screen, context, ref }) => {
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`select 'hello world';`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`select 'hello world';`)
 
-      const sqlMutationPromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=', {
+      const sqlMutationPromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=', {
         method: 'POST',
       })
       await screen.getByTestId('sql-run-button').click()
@@ -144,11 +147,11 @@ test.describe(
       await expect(screen.getByRole('gridcell', 'hello world', { exact: false })).toBeVisible()
 
       // SQL written in the editor should not be the previous query.
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`select length('hello');`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`select length('hello');`)
 
-      const secondSqlMutationPromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=', {
+      const secondSqlMutationPromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=', {
         method: 'POST',
       })
       await screen.getByTestId('sql-run-button').click()
@@ -158,9 +161,9 @@ test.describe(
       await expect(screen.getByRole('gridcell', '5', { exact: false })).toBeVisible()
 
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`delete table 'test';`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`delete table 'test';`)
       await screen.getByTestId('sql-run-button').click()
 
       // verify warning modal is visible
@@ -174,22 +177,22 @@ test.describe(
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
     test('keeps inline editor results when opened in the SQL editor', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
-      await browser.goto(`/project/${ref}`)
-      await browser.locator('#editor-trigger').click()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`select 'kept on expand';`)
+      await screen.navigate(`/project/${ref}`)
+      await screen.locator('#editor-trigger').click()
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`select 'kept on expand';`)
       await screen.getByTestId('sql-run-button').click()
       await expect(screen.getByRole('gridcell', 'kept on expand', { exact: false })).toBeVisible()
 
@@ -203,25 +206,25 @@ test.describe(
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
     test('should block execution for alter database connection limit 0', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`alter database postgres connection limit 0;`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`alter database postgres connection limit 0;`)
 
       // Track whether the SQL editor dispatches this specific query to pg-meta
       const dispatched = await recordRequests(
-        browser,
+        context,
         '**/query?key=*',
         (request) => request.method === 'POST' && !!request.postData?.includes('connection limit 0')
       )
@@ -243,25 +246,25 @@ test.describe(
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
     test('should block execution for alter database allow_connections false', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`ALTER DATABASE postgres ALLOW_CONNECTIONS false;`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`ALTER DATABASE postgres ALLOW_CONNECTIONS false;`)
 
       // Track whether the SQL editor dispatches this specific query to pg-meta
       const dispatched = await recordRequests(
-        browser,
+        context,
         '**/query?key=*',
         (request) =>
           request.method === 'POST' && !!request.postData?.includes('ALLOW_CONNECTIONS false')
@@ -284,25 +287,25 @@ test.describe(
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
     test('should block execution for update without where clause', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`update countries set name = 'test';`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`update countries set name = 'test';`)
 
       // Track whether the SQL editor dispatches this specific query to pg-meta
       const dispatched = await recordRequests(
-        browser,
+        context,
         '**/query?key=*',
         (request) => request.method === 'POST' && !!request.postData?.includes("set name = 'test'")
       )
@@ -324,15 +327,15 @@ test.describe(
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
     test('warns on CREATE TABLE without RLS and "Run and enable RLS" enables it', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       // Suffix with parallel worker index so parallel workers don't collide
@@ -347,9 +350,9 @@ test.describe(
 
       try {
         await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-        await browser.locator('.view-lines').click()
-        await browser.keyboard.press('ControlOrMeta+KeyA')
-        await browser.keyboard.type(`create table ${tableName} (id int8 primary key);`)
+        await screen.locator('.view-lines').click()
+        await screen.keyboard.press('ControlOrMeta+KeyA')
+        await screen.keyboard.type(`create table ${tableName} (id int8 primary key);`)
 
         await screen.getByTestId('sql-run-button').click()
 
@@ -366,7 +369,7 @@ test.describe(
         ).toBeVisible()
 
         // Click "Run and enable RLS" — query runs with appended ALTER
-        const sqlMutationPromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=', {
+        const sqlMutationPromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=', {
           method: 'POST',
         })
         await screen.getByRole('button', 'Run and enable RLS', { exact: false }).click()
@@ -386,16 +389,16 @@ test.describe(
 
         // clear SQL snippet
         if (!isCLI()) {
-          await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+          await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
         } else {
-          await browser.reload()
+          await screen.reload()
         }
       }
     })
 
     test('does not warn on CREATE FUNCTION with plpgsql SELECT..INTO variable assignment', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       // Regression for the parser false-positive where `select ... into var`
@@ -408,13 +411,13 @@ test.describe(
 
       try {
         await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-        await browser.locator('.view-lines').click()
-        await browser.keyboard.press('ControlOrMeta+KeyA')
-        await browser.keyboard.type(
+        await screen.locator('.view-lines').click()
+        await screen.keyboard.press('ControlOrMeta+KeyA')
+        await screen.keyboard.type(
           `create or replace function ${fnName}() returns jsonb language plpgsql as $$ declare ret jsonb; begin select jsonb_build_object('ok', true) into ret; return ret; end; $$;`
         )
 
-        const sqlMutationPromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=', {
+        const sqlMutationPromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=', {
           method: 'POST',
         })
         await screen.getByTestId('sql-run-button').click()
@@ -443,26 +446,26 @@ test.describe(
 
         // clear SQL snippet
         if (!isCLI()) {
-          await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+          await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
         } else {
-          await browser.reload()
+          await screen.reload()
         }
       }
     })
 
     test('destructive query warning modal: confirm re-runs the forced query', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`drop table pw_sql_editor_confirm_dne_e2e;`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`drop table pw_sql_editor_confirm_dne_e2e;`)
 
       // Track whether the SQL editor dispatches this specific query to pg-meta
       const dispatched = await recordRequests(
-        browser,
+        context,
         '**/query?key=*',
         (request) =>
           request.method === 'POST' &&
@@ -478,7 +481,7 @@ test.describe(
       expect(dispatched).toHaveLength(0)
 
       // Confirming forces the (same) destructive query to actually run.
-      const sqlMutationPromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=', {
+      const sqlMutationPromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=', {
         method: 'POST',
       })
       await screen.getByRole('button', 'Run query', { exact: false }).click()
@@ -487,15 +490,15 @@ test.describe(
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
     test('highlights the erroring line when running the whole editor or a selection', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       // Stub the failing query with the message-only error the hosted platform returns, with `LINE`
@@ -518,18 +521,18 @@ test.describe(
           }),
         })
       }
-      await browser.route('**/pg-meta/*/query**', handleQuery)
+      await context.route('**/pg-meta/*/query**', handleQuery)
 
       try {
         await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-        await browser.locator('.view-lines').click()
-        await browser.keyboard.press('ControlOrMeta+KeyA')
+        await screen.locator('.view-lines').click()
+        await screen.keyboard.press('ControlOrMeta+KeyA')
         // Pasting avoids Enter keypresses being swallowed by Monaco's suggest widget
-        await pasteText(browser, `select 1;\nselect 2;\n${typoQuery}\nselect 4;`)
+        await pasteText(context, `select 1;\nselect 2;\n${typoQuery}\nselect 4;`)
 
-        const highlightedLine = browser.locator('.view-line:has(.bg-warning-400)')
+        const highlightedLine = screen.locator('.view-line:has(.bg-warning-400)')
 
-        const runAllPromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=', {
+        const runAllPromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=', {
           method: 'POST',
         })
         await screen.getByTestId('sql-run-button').click()
@@ -540,15 +543,15 @@ test.describe(
         ).toHaveText(typoQuery)
 
         // Select lines 2-4; the error is now reported as LINE 2 of the selection
-        await browser.keyboard.press('ControlOrMeta+Home')
-        await browser.keyboard.press('ArrowDown')
-        await browser.keyboard.down('Shift')
-        await browser.keyboard.press('ArrowDown')
-        await browser.keyboard.press('ArrowDown')
-        await browser.keyboard.press('End')
-        await browser.keyboard.up('Shift')
+        await screen.keyboard.press('ControlOrMeta+Home')
+        await screen.keyboard.press('ArrowDown')
+        await screen.keyboard.down('Shift')
+        await screen.keyboard.press('ArrowDown')
+        await screen.keyboard.press('ArrowDown')
+        await screen.keyboard.press('End')
+        await screen.keyboard.up('Shift')
 
-        const runSelectionPromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=', {
+        const runSelectionPromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=', {
           method: 'POST',
         })
         await screen.getByTestId('sql-run-button').click()
@@ -566,28 +569,28 @@ test.describe(
           'Running a selection should highlight the error line, not the line below it'
         ).toHaveText(typoQuery)
       } finally {
-        await browser.unroute('**/pg-meta/*/query**')
+        await context.unroute('**/pg-meta/*/query**')
       }
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
     test('debug button opens the AI Assistant with the query error pre-filled', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`select * from pw_sql_editor_missing_table_e2e;`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`select * from pw_sql_editor_missing_table_e2e;`)
 
-      const sqlMutationPromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=', {
+      const sqlMutationPromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=', {
         method: 'POST',
       })
       await screen.getByTestId('sql-run-button').click()
@@ -610,23 +613,23 @@ test.describe(
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
     test('should not show warning modal for safe alter database statement', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`alter database postgres set statement_timeout = 60000;`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`alter database postgres set statement_timeout = 60000;`)
 
-      const sqlMutationPromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=', {
+      const sqlMutationPromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=', {
         method: 'POST',
       })
       await screen.getByTestId('sql-run-button').click()
@@ -637,17 +640,17 @@ test.describe(
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
-    test('exporting works as expected', async ({ screen, browser, ref }) => {
+    test('exporting works as expected', async ({ screen, context, ref }) => {
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`select 'hello world';`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`select 'hello world';`)
       await screen.getByTestId('sql-run-button').click()
 
       // export as Markdown
@@ -658,7 +661,7 @@ test.describe(
         screen.getByRole('menuitem', 'Copy as Markdown', { exact: false })
       ).not.toBeVisible()
       await expectClipboardValue({
-        browser,
+        context,
         value: `| ?column?    |
 | ----------- |
 | hello world |`,
@@ -670,7 +673,7 @@ test.describe(
       await screen.getByRole('menuitem', 'Copy as JSON', { exact: false }).click()
       await expect(screen.getByRole('menuitem', 'Copy as JSON', { exact: false })).not.toBeVisible()
       await expectClipboardValue({
-        browser,
+        context,
         value: `[
   {
     "?column?": "hello world"
@@ -681,27 +684,27 @@ test.describe(
 
       // export as CSV
       await screen.getByRole('button', 'Export', { exact: false }).click()
-      const download = await browser.waitForDownload(() =>
+      const download = await context.waitForDownload(() =>
         screen.getByRole('menuitem', 'Download CSV', { exact: false }).click()
       )
       await expect(screen.getByRole('menuitem', 'Download CSV', { exact: false })).not.toBeVisible()
       expect(download.suggestedFilename).toContain('.csv')
-      const downloadPath = download.absolutePath
+      const downloadPath = download.path
       const csvContent = fs.readFileSync(downloadPath, 'utf-8').replace(/\r?\n/g, '\n')
       expect(csvContent).toBe(`?column?
 hello world`)
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
     test('shows an error toast when a snippet is too large to save', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const contentUrl = /\/platform\/projects\/[^/?]+\/content(\?|$)/
@@ -713,12 +716,12 @@ hello world`)
               body: JSON.stringify({ message: 'request entity too large' }),
             })
           : route.fallback()
-      await browser.route(contentUrl, failUpserts)
+      await context.route(contentUrl, failUpserts)
 
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`select 'too large to save';`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`select 'too large to save';`)
 
       await expect(
         screen.getByText(
@@ -730,37 +733,37 @@ hello world`)
 
       // The next edit saves successfully once the API accepts it again, leaving no unsaved
       // state that would block the page reload below.
-      await browser.unroute(contentUrl)
-      const savePromise = waitForApiResponse(browser, 'projects', ref, 'content', { method: 'PUT' })
-      await browser.keyboard.type(' ')
+      await context.unroute(contentUrl)
+      const savePromise = waitForApiResponse(context, 'projects', ref, 'content', { method: 'PUT' })
+      await screen.keyboard.type(' ')
       await savePromise
 
-      await browser.reload()
+      await screen.reload()
     })
 
-    test('snippet favourite works as expected', async ({ screen, browser, ref }) => {
+    test('snippet favourite works as expected', async ({ screen, context, ref }) => {
       test.skip(isCLI(), 'This test does not work in self-hosted environments.')
 
       // clean up private snippets and snippets shared with the team
       await waitForApiResponseWithTimeout(
-        browser,
+        context,
         (response) => response.url.includes('query?key=table-columns'),
         3000
       )
       const privateSnippetSection = screen.getByLabel('private-snippets', { exact: false })
       if ((await privateSnippetSection.getByText(newSqlSnippetName).count()) > 0) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       }
 
       if ((await privateSnippetSection.getByText(sqlSnippetNameFavorite).count()) > 0) {
-        await deleteSqlSnippet({ screen, browser }, ref, sqlSnippetNameFavorite)
+        await deleteSqlSnippet({ screen, context }, ref, sqlSnippetNameFavorite)
       }
 
       // create sql snippet
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`select 'hello world';`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`select 'hello world';`)
       await screen.getByTestId('sql-run-button').click()
 
       // rename snippet
@@ -769,7 +772,7 @@ hello world`)
       await expect(screen.getByRole('heading', 'Rename', { exact: false })).toBeVisible()
       await screen.getByRole('textbox', 'Name', { exact: false }).fill(sqlSnippetNameFavorite)
       await screen.getByRole('button', 'Rename query').click()
-      await waitForApiResponse(browser, 'projects', ref, 'content', { method: 'PUT' })
+      await waitForApiResponse(context, 'projects', ref, 'content', { method: 'PUT' })
       await expect(privateSnippetSection.getByText(sqlSnippetNameFavorite)).toBeVisible()
       await setTimeout(2000) // wait for sql snippets cache to invalidate.
 
@@ -779,41 +782,41 @@ hello world`)
       // favourite snippets
       await screen.getByTestId('sql-editor-utility-actions').click()
       await screen.getByRole('menuitem', 'Add to favorites').click()
-      await waitForApiResponse(browser, 'projects', ref, 'content', { method: 'PUT' })
+      await waitForApiResponse(context, 'projects', ref, 'content', { method: 'PUT' })
       const favouriteSnippetsSection = screen.getByLabel('favorite-snippets', { exact: false })
       await expect(favouriteSnippetsSection.getByText(sqlSnippetNameFavorite)).toBeVisible()
 
       // unfavorite snippets
       await screen.getByTestId('sql-editor-utility-actions').click()
       await screen.getByRole('menuitem', 'Remove from favorites', { exact: false }).click()
-      await waitForApiResponse(browser, 'projects', ref, 'content', { method: 'PUT' })
+      await waitForApiResponse(context, 'projects', ref, 'content', { method: 'PUT' })
       await expect(favouriteSnippetsSection.getByText(sqlSnippetNameFavorite)).not.toBeVisible()
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, sqlSnippetNameFavorite)
+        await deleteSqlSnippet({ screen, context }, ref, sqlSnippetNameFavorite)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
-    test('share with team works as expected', async ({ screen, browser, ref }) => {
+    test('share with team works as expected', async ({ screen, context, ref }) => {
       test.skip(isCLI(), 'Sharing and unsharing SQL snippet has issues in staging')
 
       // clean up private snippets and snippets shared with the team
       await waitForApiResponseWithTimeout(
-        browser,
+        context,
         (response) => response.url.includes('query?key=table-columns'),
         3000
       )
       const privateSnippetSection = screen.getByLabel('private-snippets', { exact: false })
       if ((await privateSnippetSection.getByText(newSqlSnippetName).count()) > 0) {
-        await deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       }
 
       if ((await privateSnippetSection.getByText(sqlSnippetNameShare).count()) > 0) {
         // this would delete snippets from both favorite and private snippets sections
-        await deleteSqlSnippet({ screen, browser }, ref, sqlSnippetNameShare)
+        await deleteSqlSnippet({ screen, context }, ref, sqlSnippetNameShare)
       }
 
       if (
@@ -833,7 +836,7 @@ hello world`)
             screen.getByRole('heading', 'Confirm to delete query', { exact: false })
           ).toBeVisible()
           await screen.getByRole('button', 'Delete 1 query', { exact: false }).click()
-          await waitForApiResponse(browser, 'projects', ref, 'content', { method: 'DELETE' })
+          await waitForApiResponse(context, 'projects', ref, 'content', { method: 'DELETE' })
           await setTimeout(500)
           sharedSnippetText =
             (await screen.getByLabel('project-level-snippets', { exact: false }).count()) > 0
@@ -845,9 +848,9 @@ hello world`)
 
       // create sql snippet
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`select 'hello world';`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`select 'hello world';`)
       await screen.getByTestId('sql-run-button').click()
 
       // rename snippet
@@ -856,7 +859,7 @@ hello world`)
       await expect(screen.getByRole('heading', 'Rename', { exact: false })).toBeVisible()
       await screen.getByRole('textbox', 'Name', { exact: false }).fill(sqlSnippetNameShare)
       await screen.getByRole('button', 'Rename query').click()
-      await waitForApiResponse(browser, 'projects', ref, 'content', { method: 'PUT' })
+      await waitForApiResponse(context, 'projects', ref, 'content', { method: 'PUT' })
       await expect(privateSnippetSection.getByText(sqlSnippetNameShare)).toBeVisible()
       await setTimeout(2000) // wait for sql snippets cache to invalidate.
 
@@ -872,7 +875,7 @@ hello world`)
       ).toBeVisible()
       await setTimeout(1000)
       await screen.getByRole('button', 'Share query').click()
-      await waitForApiResponse(browser, 'projects', ref, 'content', { method: 'PUT' })
+      await waitForApiResponse(context, 'projects', ref, 'content', { method: 'PUT' })
       const sharedSnippet = screen.getByLabel('project-level-snippets', { exact: false })
       await expect(sharedSnippet.getByText(sqlSnippetNameShare)).toBeVisible({
         timeout: 5000,
@@ -885,7 +888,7 @@ hello world`)
         screen.getByRole('heading', 'Confirm to unshare query:', { exact: false })
       ).toBeVisible()
 
-      const unsharePromise = waitForApiResponse(browser, 'projects', ref, 'content', {
+      const unsharePromise = waitForApiResponse(context, 'projects', ref, 'content', {
         method: 'PUT',
       })
       await screen.getByRole('button', 'Unshare query').click()
@@ -895,33 +898,33 @@ hello world`)
 
       // clear SQL snippet
       if (!isCLI()) {
-        await deleteSqlSnippet({ screen, browser }, ref, sqlSnippetNameShare)
+        await deleteSqlSnippet({ screen, context }, ref, sqlSnippetNameShare)
       } else {
-        await browser.reload()
+        await screen.reload()
       }
     })
 
-    test('folders works as expected', async ({ screen, browser, ref }) => {
+    test('folders works as expected', async ({ screen, context, ref }) => {
       test.skip(isCLI(), 'This test does not work in self-hosted environments.')
       // clean up folders and snippets
       await waitForApiResponseWithTimeout(
-        browser,
+        context,
         (response) => response.url.includes('query?key=table-columns'),
         3000
       )
       const privateSnippetSection = screen.getByLabel('private-snippets', { exact: false })
       if ((await privateSnippetSection.getByText(sqlFolderName).count()) > 0) {
-        await deleteFolder({ screen, browser }, ref, sqlFolderName)
+        await deleteFolder({ screen, context }, ref, sqlFolderName)
       }
       if ((await privateSnippetSection.getByText(sqlFolderNameUpdated).count()) > 0) {
-        await deleteFolder({ screen, browser }, ref, sqlFolderNameUpdated)
+        await deleteFolder({ screen, context }, ref, sqlFolderNameUpdated)
       }
 
       // create sql snippet
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`select 'hello world';`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`select 'hello world';`)
       await screen.getByTestId('sql-run-button').click()
 
       // rename snippet
@@ -930,7 +933,7 @@ hello world`)
       await expect(screen.getByRole('heading', 'Rename', { exact: false })).toBeVisible()
       await screen.getByRole('textbox', 'Name', { exact: false }).fill(sqlSnippetNameFolder)
       await screen.getByRole('button', 'Rename query').click()
-      await waitForApiResponse(browser, 'projects', ref, 'content', { method: 'PUT' })
+      await waitForApiResponse(context, 'projects', ref, 'content', { method: 'PUT' })
       await expect(privateSnippetSection.getByText(sqlSnippetNameFolder)).toBeVisible()
       await setTimeout(2000) // wait for sql snippets cache to invalidate.
 
@@ -946,8 +949,8 @@ hello world`)
         .getByRole('textbox')
         .fill(sqlFolderName)
       await setTimeout(500)
-      await browser.locator('.view-lines').click() // blur input and renames folder
-      await waitForApiResponse(browser, 'projects', ref, 'content/folders', { method: 'POST' })
+      await screen.locator('.view-lines').click() // blur input and renames folder
+      await waitForApiResponse(context, 'projects', ref, 'content/folders', { method: 'POST' })
       await expect(screen.getByText('Successfully created folder', { exact: false })).toBeVisible()
 
       // rename a folder
@@ -958,8 +961,8 @@ hello world`)
         .getByRole('textbox')
         .fill(sqlFolderNameUpdated)
       await setTimeout(500)
-      await browser.locator('.view-lines').click() // blur input and renames folder
-      await waitForApiResponse(browser, 'projects', ref, 'content/folders', { method: 'PATCH' })
+      await screen.locator('.view-lines').click() // blur input and renames folder
+      await waitForApiResponse(context, 'projects', ref, 'content/folders', { method: 'PATCH' })
 
       // move sql snippet into folder
       await privateSnippetSection.getByText(sqlSnippetNameFolder, { exact: false }).secondaryTap()
@@ -967,7 +970,7 @@ hello world`)
       await screen.getByRole('button', 'Root of the editor (Current)', { exact: false }).click()
       await screen.getByRole('option', sqlFolderNameUpdated).click()
       await screen.getByRole('button', 'Move file', { exact: false }).click()
-      await waitForApiResponse(browser, 'projects', ref, 'content', { method: 'PUT' })
+      await waitForApiResponse(context, 'projects', ref, 'content', { method: 'PUT' })
       await expect(screen.getByText('Successfully moved', { exact: false })).toBeVisible({
         timeout: 5000,
       })
@@ -979,7 +982,7 @@ hello world`)
         screen.getByRole('heading', 'Confirm to delete folder', { exact: false })
       ).toBeVisible()
       await screen.getByRole('button', 'Delete folder', { exact: false }).click()
-      await waitForApiResponse(browser, 'projects', ref, 'content/folders', {
+      await waitForApiResponse(context, 'projects', ref, 'content/folders', {
         method: 'DELETE',
       })
       await expect(screen.getByText('Successfully deleted folder')).toBeVisible({
@@ -993,30 +996,30 @@ hello world`)
       ).not.toBeVisible()
     })
 
-    test('other SQL snippets actions work as expected', async ({ screen, browser, ref }) => {
+    test('other SQL snippets actions work as expected', async ({ screen, context, ref }) => {
       test.skip(isCLI(), 'This test does not work in self-hosted environments.')
       // clean up 'Untitled query', 'pw_sql_snippet' and 'pw_sql_snippet (Duplicate)' snippets if exists
       await waitForApiResponseWithTimeout(
-        browser,
+        context,
         (response) => response.url.includes('query?key=table-columns'),
         3000
       )
       const privateSnippet = screen.getByLabel('private-snippets', { exact: false })
       if ((await privateSnippet.getByText(newSqlSnippetName, { exact: false }).count()) > 0) {
-        deleteSqlSnippet({ screen, browser }, ref, newSqlSnippetName)
+        deleteSqlSnippet({ screen, context }, ref, newSqlSnippetName)
       }
       if ((await privateSnippet.getByText(sqlSnippetNameDuplicate).count()) > 0) {
-        await deleteSqlSnippet({ screen, browser }, ref, sqlSnippetNameDuplicate)
+        await deleteSqlSnippet({ screen, context }, ref, sqlSnippetNameDuplicate)
       }
       if ((await privateSnippet.getByText(sqlSnippetName).count()) > 0) {
-        await deleteSqlSnippet({ screen, browser }, ref, sqlSnippetName)
+        await deleteSqlSnippet({ screen, context }, ref, sqlSnippetName)
       }
 
       // create sql snippet
       await expect(screen.getByText('Loading...', { exact: false })).not.toBeVisible()
-      await browser.locator('.view-lines').click()
-      await browser.keyboard.press('ControlOrMeta+KeyA')
-      await browser.keyboard.type(`select 'hello world';`)
+      await screen.locator('.view-lines').click()
+      await screen.keyboard.press('ControlOrMeta+KeyA')
+      await screen.keyboard.type(`select 'hello world';`)
       await screen.getByTestId('sql-run-button').click()
 
       // rename snippet
@@ -1026,28 +1029,28 @@ hello world`)
       await expect(screen.getByRole('heading', 'Rename', { exact: false })).toBeVisible()
       await screen.getByRole('textbox', 'Name', { exact: false }).fill(sqlSnippetName)
       await screen.getByRole('button', 'Rename query').click()
-      await waitForApiResponse(browser, 'projects', ref, 'content', { method: 'PUT' })
+      await waitForApiResponse(context, 'projects', ref, 'content', { method: 'PUT' })
       await expect(privateSnippetSection.getByText(sqlSnippetName)).toBeVisible()
       await setTimeout(2000) // wait for sql snippets cache to invalidate.
 
       // duplicate SQL snippet
-      await browser
+      await screen
         .locator(`[aria-label="private-snippets"] [title="${sqlSnippetName}"]`)
         .secondaryTap()
       await screen.getByRole('menuitem', 'Duplicate query', { exact: false }).click()
-      await waitForApiResponse(browser, 'projects', ref, 'content', { method: 'PUT' })
+      await waitForApiResponse(context, 'projects', ref, 'content', { method: 'PUT' })
       await expect(privateSnippetSection.getByText(sqlSnippetNameDuplicate)).toBeVisible()
 
       // filter SQL snippets
       const searchBar = screen.getByRole('textbox', 'Search queries...', { exact: false })
       await searchBar.fill('Duplicate')
       await expect(screen.getByText(sqlSnippetName)).not.toBeVisible()
-      await expect(browser.locator(`[title="${sqlSnippetNameDuplicate}"]`)).toBeVisible()
+      await expect(screen.locator(`[title="${sqlSnippetNameDuplicate}"]`)).toBeVisible()
       await expect(screen.getByText('result found', { exact: false })).toBeVisible()
       await searchBar.fill('') // clear search bar
 
       // export query as migration file
-      await browser
+      await screen
         .locator(`[aria-label="private-snippets"] [title="${sqlSnippetName}"]`)
         .secondaryTap()
       await screen.getByRole('menuitem', 'Export query', { exact: false }).click()
@@ -1055,8 +1058,8 @@ hello world`)
       await screen.getByRole('button', 'Close', { exact: false }).click()
 
       // delete all files used in this test
-      await deleteSqlSnippet({ screen, browser }, ref, sqlSnippetNameDuplicate)
-      await deleteSqlSnippet({ screen, browser }, ref, sqlSnippetName)
+      await deleteSqlSnippet({ screen, context }, ref, sqlSnippetNameDuplicate)
+      await deleteSqlSnippet({ screen, context }, ref, sqlSnippetName)
     })
   }
 )

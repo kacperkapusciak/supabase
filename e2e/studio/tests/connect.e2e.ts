@@ -5,11 +5,10 @@ import { test } from './support/test.ts'
 test.describe('Connect', () => {
   test('ConnectSheet opens when showConnect=true query param is present', async ({
     screen,
-    browser,
     ref,
   }) => {
     // Navigate to project page with showConnect=true query param
-    await browser.goto(`/project/${ref}?showConnect=true`)
+    await screen.navigate(`/project/${ref}?showConnect=true`)
 
     // Check that the ConnectSheet is visible
     await expect(
@@ -19,9 +18,9 @@ test.describe('Connect', () => {
     })
   })
 
-  test('ConnectSheet closes when dismissed', async ({ screen, browser, ref }) => {
+  test('ConnectSheet closes when dismissed', async ({ screen, ref }) => {
     // Navigate to project page with showConnect=true query param
-    await browser.goto(`/project/${ref}?showConnect=true`)
+    await screen.navigate(`/project/${ref}?showConnect=true`)
 
     // Wait for the ConnectSheet to be visible
     await expect(
@@ -31,7 +30,7 @@ test.describe('Connect', () => {
     })
 
     // Close the sheet by pressing Escape
-    await browser.keyboard.press('Escape')
+    await screen.keyboard.press('Escape')
 
     // Verify the sheet is no longer visible
     await expect(
@@ -41,12 +40,12 @@ test.describe('Connect', () => {
     })
 
     // Verify the query param is removed from the URL
-    await expect(browser).not.toHaveURL(/showConnect=true/)
+    await expect(screen).not.toHaveURL(/showConnect=true/)
   })
 
-  test('Connect button in header opens the ConnectSheet', async ({ screen, browser, ref }) => {
+  test('Connect button in header opens the ConnectSheet', async ({ screen, ref }) => {
     // Navigate to project page without the query param
-    await browser.goto(`/project/${ref}`)
+    await screen.navigate(`/project/${ref}`)
 
     // Wait for the page to load
     await expect(screen.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30000 })
@@ -62,13 +61,13 @@ test.describe('Connect', () => {
     })
 
     // Verify the URL has the showConnect query param
-    await expect(browser).toHaveURL(/showConnect=true/)
+    await expect(screen).toHaveURL(/showConnect=true/)
   })
 })
 
 test.describe('Connect Sheet deep linking', () => {
-  test('pre-selects framework and variant from URL params', async ({ screen, browser, ref }) => {
-    await browser.goto(
+  test('pre-selects framework and variant from URL params', async ({ screen, ref }) => {
+    await screen.navigate(
       `/project/${ref}?showConnect=true&connectTab=framework&framework=nextjs&using=pages`
     )
 
@@ -88,8 +87,8 @@ test.describe('Connect Sheet deep linking', () => {
     ).toBeVisible()
   })
 
-  test('supports legacy frameworks tab alias', async ({ screen, browser, ref }) => {
-    await browser.goto(`/project/${ref}?showConnect=true&connectTab=frameworks&framework=nextjs`)
+  test('supports legacy frameworks tab alias', async ({ screen, ref }) => {
+    await screen.navigate(`/project/${ref}?showConnect=true&connectTab=frameworks&framework=nextjs`)
 
     await expect(
       screen.getByRole('heading', 'Connect to your project', { exact: false }),
@@ -102,9 +101,9 @@ test.describe('Connect Sheet deep linking', () => {
     ).toBeVisible()
   })
 
-  test('pre-selects ORM from URL params', async ({ screen, browser, ref }) => {
+  test('pre-selects ORM from URL params', async ({ screen, ref }) => {
     // Use drizzle (non-default) to verify the param takes effect
-    await browser.goto(`/project/${ref}?showConnect=true&connectTab=orm&framework=drizzle`)
+    await screen.navigate(`/project/${ref}?showConnect=true&connectTab=orm&framework=drizzle`)
 
     await expect(
       screen.getByRole('heading', 'Connect to your project', { exact: false }),
@@ -112,13 +111,13 @@ test.describe('Connect Sheet deep linking', () => {
     ).toBeVisible({ timeout: 30000 })
 
     await expect(
-      browser.locator('[data-state="checked"]').filter({ hasText: 'Drizzle' }),
+      screen.locator('[data-state="checked"]').filter({ hasText: 'Drizzle' }),
       'Drizzle radio should be selected'
     ).toBeVisible()
   })
 
-  test('pre-selects MCP client from URL params', async ({ screen, browser, ref }) => {
-    await browser.goto(`/project/${ref}?showConnect=true&connectTab=mcp&mcpClient=goose`)
+  test('pre-selects MCP client from URL params', async ({ screen, ref }) => {
+    await screen.navigate(`/project/${ref}?showConnect=true&connectTab=mcp&mcpClient=goose`)
 
     await expect(
       screen.getByRole('heading', 'Connect to your project', { exact: false }),
@@ -131,8 +130,8 @@ test.describe('Connect Sheet deep linking', () => {
     ).toBeVisible()
   })
 
-  test('pre-selects direct connection method from URL params', async ({ screen, browser, ref }) => {
-    await browser.goto(`/project/${ref}?showConnect=true&connectTab=direct&method=transaction`)
+  test('pre-selects direct connection method from URL params', async ({ screen, ref }) => {
+    await screen.navigate(`/project/${ref}?showConnect=true&connectTab=direct&method=transaction`)
 
     await expect(
       screen.getByRole('heading', 'Connect to your project', { exact: false }),
@@ -140,17 +139,13 @@ test.describe('Connect Sheet deep linking', () => {
     ).toBeVisible({ timeout: 30000 })
 
     await expect(
-      browser.locator('[data-state="checked"]').filter({ hasText: 'Transaction pooler' }),
+      screen.locator('[data-state="checked"]').filter({ hasText: 'Transaction pooler' }),
       'Transaction pooler radio should be selected'
     ).toBeVisible()
   })
 
-  test('closing the sheet clears all deep-link params from URL', async ({
-    screen,
-    browser,
-    ref,
-  }) => {
-    await browser.goto(
+  test('closing the sheet clears all deep-link params from URL', async ({ screen, ref }) => {
+    await screen.navigate(
       `/project/${ref}?showConnect=true&connectTab=framework&framework=nextjs&using=pages`
     )
 
@@ -159,32 +154,32 @@ test.describe('Connect Sheet deep linking', () => {
       'ConnectSheet should open'
     ).toBeVisible({ timeout: 30000 })
 
-    await browser.keyboard.press('Escape')
+    await screen.keyboard.press('Escape')
 
     await expect(
       screen.getByRole('heading', 'Connect to your project', { exact: false }),
       'ConnectSheet should close'
     ).not.toBeVisible({ timeout: 10000 })
 
-    await expect(browser).not.toHaveURL(/connectTab/)
-    await expect(browser).not.toHaveURL(/[?&]framework=/)
-    await expect(browser).not.toHaveURL(/using=/)
+    await expect(screen).not.toHaveURL(/connectTab/)
+    await expect(screen).not.toHaveURL(/[?&]framework=/)
+    await expect(screen).not.toHaveURL(/using=/)
   })
 
-  test('changing mode clears previous mode params from URL', async ({ screen, browser, ref }) => {
-    await browser.goto(`/project/${ref}?showConnect=true&connectTab=framework&framework=nextjs`)
+  test('changing mode clears previous mode params from URL', async ({ screen, ref }) => {
+    await screen.navigate(`/project/${ref}?showConnect=true&connectTab=framework&framework=nextjs`)
 
     await expect(
       screen.getByRole('heading', 'Connect to your project', { exact: false }),
       'ConnectSheet should open'
     ).toBeVisible({ timeout: 30000 })
 
-    await expect(browser).toHaveURL(/framework=nextjs/)
+    await expect(screen).toHaveURL(/framework=nextjs/)
 
     const connectSheet = screen.getByLabel('Connect to your project', { exact: false })
     await connectSheet.getByRole('button', /ORM/).click()
 
-    await expect(browser).not.toHaveURL(/framework=nextjs/)
-    await expect(browser).toHaveURL(/connectTab=orm/)
+    await expect(screen).not.toHaveURL(/framework=nextjs/)
+    await expect(screen).toHaveURL(/connectTab=orm/)
   })
 })

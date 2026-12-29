@@ -1,4 +1,4 @@
-import { test, type Browser } from '@e2e-dev/web'
+import { test, type WebContext } from '@e2e-dev/web'
 import { expect } from 'e2e'
 
 import { openPage } from '../../../shared/e2e-page.ts'
@@ -6,8 +6,8 @@ import { openPage } from '../../../shared/e2e-page.ts'
 const SUPABASE_URL_ERROR = /supabaseUrl is required/i
 
 /** Records uncaught errors and `console.error` calls of the page. Call it before opening one. */
-async function collectPageErrors(browser: Browser) {
-  await browser.addInitScript(() => {
+async function collectPageErrors(context: WebContext) {
+  await context.addInitScript(() => {
     const errors: string[] = []
     Object.assign(window, { __pageErrors: errors })
     window.addEventListener('error', (event) => errors.push(event.message))
@@ -19,17 +19,17 @@ async function collectPageErrors(browser: Browser) {
     }
   })
   return () =>
-    browser.evaluate(() => (window as unknown as { __pageErrors: string[] }).__pageErrors)
+    context.screen.evaluate(() => (window as unknown as { __pageErrors: string[] }).__pageErrors)
 }
 
 test.describe('docs dev runs locally without credentials', () => {
   test('a normal guide page renders and the feedback widget does not crash', async ({
-    browser,
+    context,
     screen,
   }) => {
-    const pageErrors = await collectPageErrors(browser)
+    const pageErrors = await collectPageErrors(context)
 
-    expect(await openPage(browser, '/docs/guides/database/postgres/row-level-security')).toBeOK()
+    expect(await openPage(context, '/docs/guides/database/postgres/row-level-security')).toBeOK()
 
     const yesButton = screen.getByRole('button', 'Yes, this page helped')
     await expect(yesButton).toBeVisible()
@@ -39,27 +39,27 @@ test.describe('docs dev runs locally without credentials', () => {
   })
 
   test('advisors page renders (full content or graceful fallback, never a crash)', async ({
-    browser,
+    context,
     screen,
   }) => {
-    expect(await openPage(browser, '/docs/guides/observability/advisors')).toBeOK()
+    expect(await openPage(context, '/docs/guides/observability/advisors')).toBeOK()
 
     await expect(screen.getByRole('heading', 'Advisors', { exact: false })).toBeVisible()
   })
 
   test('a federated guide missing locally returns a clean 404, not a crash', async ({
-    browser,
+    context,
   }) => {
-    expect((await openPage(browser, '/docs/guides/graphql')).status).toBe(404)
+    expect((await openPage(context, '/docs/guides/graphql')).status).toBe(404)
   })
 
   test('the wrappers overview page renders without GitHub credentials', async ({
-    browser,
+    context,
     screen,
   }) => {
-    const pageErrors = await collectPageErrors(browser)
+    const pageErrors = await collectPageErrors(context)
 
-    const response = await openPage(browser, '/docs/guides/database/extensions/wrappers/overview')
+    const response = await openPage(context, '/docs/guides/database/extensions/wrappers/overview')
     expect(response.status).toBe(200)
 
     await expect(
@@ -70,9 +70,9 @@ test.describe('docs dev runs locally without credentials', () => {
   })
 
   test('a federated wrappers page missing locally returns a clean 404, not a crash', async ({
-    browser,
+    context,
   }) => {
-    const response = await openPage(browser, '/docs/guides/database/extensions/wrappers/stripe')
+    const response = await openPage(context, '/docs/guides/database/extensions/wrappers/stripe')
     expect(response.status).toBe(404)
   })
 })

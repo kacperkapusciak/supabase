@@ -9,7 +9,7 @@
     "axe-core": "^4.12.1"
   },
   "devDependencies": {
-    "@e2e-dev/web": "^0.17.2",
+    "@e2e-dev/web": "0.18.0-nightly-20261228093446",
     "@types/node": "catalog:"
   }
 }

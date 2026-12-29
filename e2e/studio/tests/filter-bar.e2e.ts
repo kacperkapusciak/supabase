@@ -1,5 +1,5 @@
 import { setTimeout } from 'node:timers/promises'
-import type { Browser } from '@e2e-dev/web'
+import type { WebContext } from '@e2e-dev/web'
 import { expect } from 'e2e'
 
 import { createTable, dropTable, query } from '../utils/db/index.js'
@@ -19,8 +19,8 @@ import { toUrl } from '../utils/to-url.js'
 import { createApiResponseWaiter } from './support/wait-for-response.ts'
 import { recordRequests } from './support/record-requests.ts'
 
-const setCursor = (browser: Browser, position: number) =>
-  browser.evaluate((position) => {
+const setCursor = (context: WebContext, position: number) =>
+  context.screen.evaluate((position) => {
     ;(document.activeElement as HTMLInputElement).setSelectionRange(position, position)
     return null
   }, position)
@@ -37,22 +37,22 @@ function getDateValue(daysAgo: number): string {
 }
 
 test.describe('Filter Bar', () => {
-  test.beforeEach(async ({ browser, ref }) => {
-    await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
+  test.beforeEach(async ({ context, ref }) => {
+    await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
   })
 
   test.describe('Basic Filter Operations', () => {
-    test('selecting a column creates a filter condition', async ({ screen, browser, ref }) => {
+    test('selecting a column creates a filter condition', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_col_sel`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await selectColumnFilter({ screen, browser }, columnName)
+        await selectColumnFilter({ screen, context }, columnName)
 
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).toBeVisible()
         await expect(screen.getByTestId(`filter-operator-${columnName}`)).toBeFocused()
@@ -63,7 +63,7 @@ test.describe('Filter Bar', () => {
 
     test('selecting a column without a value does not trigger a row request', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_no_value_no_req`
@@ -72,8 +72,8 @@ test.describe('Filter Bar', () => {
       await createTable(tableName, columnName, [{ name: 'Alice' }, { name: 'Bob' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
         await expect(screen.getByRole('gridcell', 'Alice', { exact: false })).toBeVisible()
         await expect(screen.getByRole('gridcell', 'Bob', { exact: false })).toBeVisible()
@@ -81,14 +81,14 @@ test.describe('Filter Bar', () => {
         // Count any new table-rows requests fired after the column/operator are picked.
         // A request here means the filter applied before a value was entered — the regression.
         const tableRowsRequests = await recordRequests(
-          browser,
+          context,
           '**/pg-meta/*/query?key=table-rows-*'
         )
 
-        await selectColumnFilter({ screen, browser }, columnName)
+        await selectColumnFilter({ screen, context }, columnName)
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).toBeVisible()
 
-        await selectOperator({ screen, browser }, columnName, '=')
+        await selectOperator({ screen, context }, columnName, '=')
 
         // Allow any debounced request to fire before we assert.
         await setTimeout(500)
@@ -105,7 +105,7 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('entering value filters the grid', async ({ screen, browser, ref }) => {
+    test('entering value filters the grid', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_val_filt`
       const columnName = 'name'
 
@@ -116,10 +116,10 @@ test.describe('Filter Bar', () => {
       ])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
 
         await expect(screen.getByRole('gridcell', 'Alice', { exact: false })).toBeVisible()
         await expect(screen.getByRole('gridcell', 'Bob', { exact: false })).not.toBeVisible()
@@ -129,17 +129,17 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('removing filter via X button restores all data', async ({ screen, browser, ref }) => {
+    test('removing filter via X button restores all data', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_remove_x`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }, { name: 'Bob' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
         await expect(screen.getByRole('gridcell', 'Bob', { exact: false })).not.toBeVisible()
 
         await screen.getByTestId(`filter-remove-${columnName}`).click()
@@ -152,7 +152,7 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('multiple filters can be added', async ({ screen, browser, ref }) => {
+    test('multiple filters can be added', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_multi`
 
       await query(
@@ -167,11 +167,11 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, 'first_name', '=', 'Alice')
-        await addFilter({ screen, browser }, ref, 'last_name', '=', 'Smith')
+        await addFilter({ screen, context }, ref, 'first_name', '=', 'Alice')
+        await addFilter({ screen, context }, ref, 'last_name', '=', 'Smith')
 
         await expect(screen.getByTestId('filter-condition-first_name')).toBeVisible()
         await expect(screen.getByTestId('filter-condition-last_name')).toBeVisible()
@@ -182,22 +182,22 @@ test.describe('Filter Bar', () => {
   })
 
   test.describe('Keyboard Navigation - Freeform Input', () => {
-    test('Enter selects column from dropdown', async ({ screen, browser, ref }) => {
+    test('Enter selects column from dropdown', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_enter_col`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
         const freeformInput = getFilterBarInput(screen)
         await freeformInput.click()
         await freeformInput.fill(columnName)
         await expect(screen.getByTestId(`filter-menu-item-${columnName}`)).toBeVisible()
 
-        await browser.keyboard.press('Enter')
+        await screen.keyboard.press('Enter')
 
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).toBeVisible()
       } finally {
@@ -205,23 +205,23 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('Tab exits filter bar to next DOM element', async ({ screen, browser, ref }) => {
+    test('Tab exits filter bar to next DOM element', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_tab_exit`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
 
         const freeformInput = getFilterBarInput(screen)
         await freeformInput.click()
         await expect(freeformInput).toBeFocused()
 
-        await browser.keyboard.press('Tab')
+        await screen.keyboard.press('Tab')
 
         await expect(freeformInput).not.toBeFocused()
       } finally {
@@ -229,7 +229,7 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('ArrowDown/ArrowUp navigates dropdown items', async ({ screen, browser, ref }) => {
+    test('ArrowDown/ArrowUp navigates dropdown items', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_arrow_nav`
 
       await query(
@@ -243,16 +243,16 @@ test.describe('Filter Bar', () => {
       await query(`INSERT INTO ${tableName} (alpha, beta, gamma) VALUES ('a', 'b', 'g')`)
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
         const freeformInput = getFilterBarInput(screen)
         await freeformInput.click()
 
         // Items: id (0), alpha (1), beta (2), gamma (3)
-        await browser.keyboard.press('ArrowDown')
-        await browser.keyboard.press('ArrowDown')
-        await browser.keyboard.press('Enter')
+        await screen.keyboard.press('ArrowDown')
+        await screen.keyboard.press('ArrowDown')
+        await screen.keyboard.press('Enter')
 
         await expect(screen.getByTestId('filter-condition-beta')).toBeVisible()
       } finally {
@@ -262,7 +262,7 @@ test.describe('Filter Bar', () => {
 
     test('Backspace on empty input highlights last filter, second Backspace deletes it', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_bksp_hl_del`
@@ -271,21 +271,21 @@ test.describe('Filter Bar', () => {
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
 
         const freeformInput = getFilterBarInput(screen)
         await freeformInput.click()
-        await browser.keyboard.press('Backspace')
+        await screen.keyboard.press('Backspace')
 
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).toHaveAttribute(
           'data-highlighted',
           'true'
         )
 
-        await browser.keyboard.press('Backspace')
+        await screen.keyboard.press('Backspace')
 
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).not.toBeVisible()
       } finally {
@@ -293,21 +293,21 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('ArrowLeft highlights previous condition', async ({ screen, browser, ref }) => {
+    test('ArrowLeft highlights previous condition', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_arrowl_hl`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
 
         const freeformInput = getFilterBarInput(screen)
         await freeformInput.click()
-        await browser.keyboard.press('ArrowLeft')
+        await screen.keyboard.press('ArrowLeft')
 
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).toHaveAttribute(
           'data-highlighted',
@@ -318,27 +318,27 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('ArrowRight clears highlight at end', async ({ screen, browser, ref }) => {
+    test('ArrowRight clears highlight at end', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_arrowr_cl`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
 
         const freeformInput = getFilterBarInput(screen)
         await freeformInput.click()
-        await browser.keyboard.press('ArrowLeft')
+        await screen.keyboard.press('ArrowLeft')
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).toHaveAttribute(
           'data-highlighted',
           'true'
         )
 
-        await browser.keyboard.press('ArrowRight')
+        await screen.keyboard.press('ArrowRight')
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).not.toHaveAttribute(
           'data-highlighted',
           'true'
@@ -348,27 +348,27 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('Escape clears highlight', async ({ screen, browser, ref }) => {
+    test('Escape clears highlight', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_esc_cl`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
 
         const freeformInput = getFilterBarInput(screen)
         await freeformInput.click()
-        await browser.keyboard.press('ArrowLeft')
+        await screen.keyboard.press('ArrowLeft')
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).toHaveAttribute(
           'data-highlighted',
           'true'
         )
 
-        await browser.keyboard.press('Escape')
+        await screen.keyboard.press('Escape')
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).not.toHaveAttribute(
           'data-highlighted',
           'true'
@@ -378,27 +378,27 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('Enter on highlighted condition focuses value input', async ({ screen, browser, ref }) => {
+    test('Enter on highlighted condition focuses value input', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_enter_hl`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
 
         const freeformInput = getFilterBarInput(screen)
         await freeformInput.click()
-        await browser.keyboard.press('Backspace')
+        await screen.keyboard.press('Backspace')
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).toHaveAttribute(
           'data-highlighted',
           'true'
         )
 
-        await browser.keyboard.press('Enter')
+        await screen.keyboard.press('Enter')
         await expect(screen.getByTestId(`filter-value-${columnName}`)).toBeFocused()
       } finally {
         await dropTable(tableName)
@@ -407,18 +407,18 @@ test.describe('Filter Bar', () => {
   })
 
   test.describe('Keyboard Navigation - Operator Input', () => {
-    test('Enter selects operator and focuses value', async ({ screen, browser, ref }) => {
+    test('Enter selects operator and focuses value', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_op_enter`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await selectColumnFilter({ screen, browser }, columnName)
-        await browser.keyboard.press('Enter')
+        await selectColumnFilter({ screen, context }, columnName)
+        await screen.keyboard.press('Enter')
 
         await expect(screen.getByTestId(`filter-value-${columnName}`)).toBeFocused()
       } finally {
@@ -428,7 +428,7 @@ test.describe('Filter Bar', () => {
 
     test('Enter on equals fallback applies filter and returns focus to freeform', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_op_default_equals`
@@ -437,18 +437,18 @@ test.describe('Filter Bar', () => {
       await createTable(tableName, columnName, [{ name: 'forgecode' }, { name: 'other' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await selectColumnFilter({ screen, browser }, columnName)
+        await selectColumnFilter({ screen, context }, columnName)
 
         const operatorInput = screen.getByTestId(`filter-operator-${columnName}`)
         await operatorInput.fill('forgecode')
 
         await expect(screen.getByText('Equals: "forgecode"', { exact: false })).toBeVisible()
 
-        const rowsWaiter = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=table-rows-')
-        await browser.keyboard.press('Enter')
+        const rowsWaiter = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=table-rows-')
+        await screen.keyboard.press('Enter')
         await rowsWaiter
 
         await expect(getFilterBarInput(screen)).toBeFocused()
@@ -459,21 +459,21 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('Backspace on empty operator removes condition', async ({ screen, browser, ref }) => {
+    test('Backspace on empty operator removes condition', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_op_bksp`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await selectColumnFilter({ screen, browser }, columnName)
+        await selectColumnFilter({ screen, context }, columnName)
 
         const operatorInput = screen.getByTestId(`filter-operator-${columnName}`)
         await operatorInput.fill('')
-        await browser.keyboard.press('Backspace')
+        await screen.keyboard.press('Backspace')
 
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).not.toBeVisible()
       } finally {
@@ -483,17 +483,17 @@ test.describe('Filter Bar', () => {
   })
 
   test.describe('Keyboard Navigation - Value Input', () => {
-    test('Enter on value moves focus to group freeform', async ({ screen, browser, ref }) => {
+    test('Enter on value moves focus to group freeform', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_val_enter`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
 
         await expect(getFilterBarInput(screen)).toBeFocused()
       } finally {
@@ -501,20 +501,20 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('Backspace on empty value moves to operator', async ({ screen, browser, ref }) => {
+    test('Backspace on empty value moves to operator', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_val_bksp`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await selectColumnFilter({ screen, browser }, columnName)
-        await selectOperator({ screen, browser }, columnName, '=')
+        await selectColumnFilter({ screen, context }, columnName)
+        await selectOperator({ screen, context }, columnName, '=')
 
-        await browser.keyboard.press('Backspace')
+        await screen.keyboard.press('Backspace')
 
         await expect(screen.getByTestId(`filter-operator-${columnName}`)).toBeFocused()
       } finally {
@@ -524,7 +524,7 @@ test.describe('Filter Bar', () => {
 
     test('ArrowLeft at position 0 moves to previous condition value', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_val_arrowl`
@@ -541,20 +541,20 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, 'first_name', '=', 'Alice')
-        await addFilter({ screen, browser }, ref, 'last_name', '=', 'Smith')
+        await addFilter({ screen, context }, ref, 'first_name', '=', 'Alice')
+        await addFilter({ screen, context }, ref, 'last_name', '=', 'Smith')
 
         const lastNameValue = screen.getByTestId('filter-value-last_name')
         await lastNameValue.click()
         // Drive the cursor to position 0 directly rather than via `Home` —
         // macOS Chromium doesn't honor the Home key inside text inputs (the
         // OS-level binding is Cmd+ArrowLeft / Fn+ArrowLeft).
-        await setCursor(browser, 0)
+        await setCursor(context, 0)
 
-        await browser.keyboard.press('ArrowLeft')
+        await screen.keyboard.press('ArrowLeft')
 
         await expect(screen.getByTestId('filter-value-first_name')).toBeFocused()
       } finally {
@@ -564,7 +564,7 @@ test.describe('Filter Bar', () => {
 
     test('ArrowRight at end moves to next condition or freeform', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_val_arrowr`
@@ -573,20 +573,20 @@ test.describe('Filter Bar', () => {
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
 
         // Use keyboard to focus value: highlight condition then Enter to avoid re-opening dropdown
         const freeformInput = getFilterBarInput(screen)
         await freeformInput.click()
-        await browser.keyboard.press('Backspace')
-        await browser.keyboard.press('Enter')
+        await screen.keyboard.press('Backspace')
+        await screen.keyboard.press('Enter')
 
         await expect(screen.getByTestId(`filter-value-${columnName}`)).toBeFocused()
-        await browser.keyboard.press('End')
-        await browser.keyboard.press('ArrowRight')
+        await screen.keyboard.press('End')
+        await screen.keyboard.press('ArrowRight')
 
         await expect(freeformInput).toBeFocused()
       } finally {
@@ -596,7 +596,7 @@ test.describe('Filter Bar', () => {
 
     test('editing value in the middle preserves cursor position', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_cursor_pos`
@@ -605,19 +605,19 @@ test.describe('Filter Bar', () => {
       await createTable(tableName, columnName, [{ name: 'test' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await selectColumnFilter({ screen, browser }, columnName)
-        await selectOperator({ screen, browser }, columnName, '=')
+        await selectColumnFilter({ screen, context }, columnName)
+        await selectOperator({ screen, context }, columnName, '=')
 
         const valueInput = screen.getByTestId(`filter-value-${columnName}`)
         await valueInput.fill('HelloWorld')
 
         // See "ArrowLeft at position 0" — macOS Chromium ignores the Home
         // key inside text inputs, so set the cursor programmatically.
-        await setCursor(browser, 5)
-        await browser.keyboard.type('_Middle_')
+        await setCursor(context, 5)
+        await screen.keyboard.type('_Middle_')
 
         await expect(valueInput).toHaveValue('Hello_Middle_World')
       } finally {
@@ -627,7 +627,7 @@ test.describe('Filter Bar', () => {
   })
 
   test.describe('Boolean Column Filters', () => {
-    test('filtering by true shows only true rows', async ({ screen, browser, ref }) => {
+    test('filtering by true shows only true rows', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_bool_true`
 
       await query(
@@ -639,12 +639,12 @@ test.describe('Filter Bar', () => {
       await query(`INSERT INTO ${tableName} (is_active) VALUES (true), (false), (true)`)
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilterWithDropdownValue({ screen, browser }, ref, 'is_active', '=', 'true')
+        await addFilterWithDropdownValue({ screen, context }, ref, 'is_active', '=', 'true')
 
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         // Header row + 2 data rows with true
         await expect(rows).toHaveCount(3)
       } finally {
@@ -652,7 +652,7 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('filtering by false shows only false rows', async ({ screen, browser, ref }) => {
+    test('filtering by false shows only false rows', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_bool_false`
 
       await query(
@@ -664,12 +664,12 @@ test.describe('Filter Bar', () => {
       await query(`INSERT INTO ${tableName} (is_active) VALUES (true), (false), (true)`)
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilterWithDropdownValue({ screen, browser }, ref, 'is_active', '=', 'false')
+        await addFilterWithDropdownValue({ screen, context }, ref, 'is_active', '=', 'false')
 
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         // Header row + 1 data row with false
         await expect(rows).toHaveCount(2)
       } finally {
@@ -677,7 +677,7 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('not equal operator with boolean filters correctly', async ({ screen, browser, ref }) => {
+    test('not equal operator with boolean filters correctly', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_bool_neq`
 
       await query(
@@ -689,12 +689,12 @@ test.describe('Filter Bar', () => {
       await query(`INSERT INTO ${tableName} (is_active) VALUES (true), (false), (true)`)
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilterWithDropdownValue({ screen, browser }, ref, 'is_active', '<>', 'true')
+        await addFilterWithDropdownValue({ screen, context }, ref, 'is_active', '<>', 'true')
 
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         // Header row + 1 data row with false (not equal to true)
         await expect(rows).toHaveCount(2)
       } finally {
@@ -704,7 +704,7 @@ test.describe('Filter Bar', () => {
   })
 
   test.describe('Date Column Filters', () => {
-    test('filtering by Today shows only today rows', async ({ screen, browser, ref }) => {
+    test('filtering by Today shows only today rows', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_date_today`
       const todayValue = getDateValue(0)
       const yesterdayValue = getDateValue(1)
@@ -731,19 +731,19 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilterWithDropdownValue({ screen, browser }, ref, 'created_at', '=', todayValue)
+        await addFilterWithDropdownValue({ screen, context }, ref, 'created_at', '=', todayValue)
 
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         await expect(rows).toHaveCount(2)
       } finally {
         await dropTable(tableName)
       }
     })
 
-    test('filtering by Yesterday shows only yesterday rows', async ({ screen, browser, ref }) => {
+    test('filtering by Yesterday shows only yesterday rows', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_date_yest`
       const todayValue = getDateValue(0)
       const yesterdayValue = getDateValue(1)
@@ -764,18 +764,18 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
         await addFilterWithDropdownValue(
-          { screen, browser },
+          { screen, context },
           ref,
           'created_at',
           '=',
           yesterdayValue
         )
 
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         await expect(rows).toHaveCount(2)
       } finally {
         await dropTable(tableName)
@@ -784,7 +784,7 @@ test.describe('Filter Bar', () => {
 
     test('filtering by Last 7 days with greater or equal operator', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_date_7d`
@@ -809,25 +809,25 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
         await addFilterWithDropdownValue(
-          { screen, browser },
+          { screen, context },
           ref,
           'created_at',
           '>=',
           last7DaysValue
         )
 
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         await expect(rows).toHaveCount(4)
       } finally {
         await dropTable(tableName)
       }
     })
 
-    test('date less than operator filters correctly', async ({ screen, browser, ref }) => {
+    test('date less than operator filters correctly', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_date_lt`
       const todayValue = getDateValue(0)
       const yesterdayValue = getDateValue(1)
@@ -848,12 +848,12 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilterWithDropdownValue({ screen, browser }, ref, 'created_at', '<', todayValue)
+        await addFilterWithDropdownValue({ screen, context }, ref, 'created_at', '<', todayValue)
 
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         await expect(rows).toHaveCount(3)
       } finally {
         await dropTable(tableName)
@@ -864,7 +864,7 @@ test.describe('Filter Bar', () => {
   test.describe('Timestamp Column Filters', () => {
     test('timestamp column shows date preset dropdown options', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_ts_today`
@@ -889,12 +889,12 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilterWithDropdownValue({ screen, browser }, ref, 'created_at', '>=', todayValue)
+        await addFilterWithDropdownValue({ screen, context }, ref, 'created_at', '>=', todayValue)
 
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         await expect(rows).toHaveCount(2)
       } finally {
         await dropTable(tableName)
@@ -905,7 +905,7 @@ test.describe('Filter Bar', () => {
   test.describe('Keyboard Navigation - Dropdown Values', () => {
     test('ArrowDown/Enter navigates and selects dropdown value option', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_kb_dropdown`
@@ -919,14 +919,14 @@ test.describe('Filter Bar', () => {
       await query(`INSERT INTO ${tableName} (is_active) VALUES (true), (false)`)
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await selectColumnFilter({ screen, browser }, 'is_active')
-        await selectOperator({ screen, browser }, 'is_active', '=')
+        await selectColumnFilter({ screen, context }, 'is_active')
+        await selectOperator({ screen, context }, 'is_active', '=')
 
-        await browser.keyboard.press('ArrowDown')
-        await browser.keyboard.press('Enter')
+        await screen.keyboard.press('ArrowDown')
+        await screen.keyboard.press('Enter')
 
         await expect(screen.getByTestId('filter-condition-is_active')).toBeVisible()
       } finally {
@@ -934,23 +934,23 @@ test.describe('Filter Bar', () => {
       }
     })
 
-    test('Shift+Tab exits filter bar to previous DOM element', async ({ screen, browser, ref }) => {
+    test('Shift+Tab exits filter bar to previous DOM element', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_shifttab_exit`
       const columnName = 'name'
 
       await createTable(tableName, columnName, [{ name: 'Alice' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
 
         const freeformInput = getFilterBarInput(screen)
         await freeformInput.click()
         await expect(freeformInput).toBeFocused()
 
-        await browser.keyboard.press('Shift+Tab')
+        await screen.keyboard.press('Shift+Tab')
 
         await expect(freeformInput).not.toBeFocused()
       } finally {
@@ -960,7 +960,7 @@ test.describe('Filter Bar', () => {
   })
 
   test.describe('IS NULL Filters', () => {
-    test('IS NULL on a text column shows only null rows', async ({ screen, browser, ref }) => {
+    test('IS NULL on a text column shows only null rows', async ({ screen, context, ref }) => {
       const tableName = `${tableNamePrefix}_is_null_txt`
 
       await query(
@@ -972,12 +972,12 @@ test.describe('Filter Bar', () => {
       await query(`INSERT INTO ${tableName} (name) VALUES ('Alice'), (NULL), ('Charlie')`)
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilterWithDropdownValue({ screen, browser }, ref, 'name', 'is', 'null')
+        await addFilterWithDropdownValue({ screen, context }, ref, 'name', 'is', 'null')
 
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         // Header row + 1 data row with NULL
         await expect(rows).toHaveCount(2)
       } finally {
@@ -987,7 +987,7 @@ test.describe('Filter Bar', () => {
 
     test('IS NOT NULL on a text column shows only non-null rows', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_is_nnull_txt`
@@ -1001,12 +1001,12 @@ test.describe('Filter Bar', () => {
       await query(`INSERT INTO ${tableName} (name) VALUES ('Alice'), (NULL), ('Charlie')`)
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilterWithDropdownValue({ screen, browser }, ref, 'name', 'is', 'not null')
+        await addFilterWithDropdownValue({ screen, context }, ref, 'name', 'is', 'not null')
 
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         // Header row + 2 data rows (Alice, Charlie)
         await expect(rows).toHaveCount(3)
       } finally {
@@ -1016,7 +1016,7 @@ test.describe('Filter Bar', () => {
 
     test('IS NULL on a timestamptz column shows only null rows', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_is_null_ts`
@@ -1032,12 +1032,12 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilterWithDropdownValue({ screen, browser }, ref, 'created_at', 'is', 'null')
+        await addFilterWithDropdownValue({ screen, context }, ref, 'created_at', 'is', 'null')
 
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         // Header row + 1 data row with NULL
         await expect(rows).toHaveCount(2)
       } finally {
@@ -1049,7 +1049,7 @@ test.describe('Filter Bar', () => {
   test.describe('Filter Error Feedback', () => {
     test('invalid filter value shows friendly error and remove button clears filters', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_err_fb`
@@ -1057,18 +1057,18 @@ test.describe('Filter Bar', () => {
       await createTable(tableName, 'name', [{ name: 'Alice' }, { name: 'Bob' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
         // Apply a filter using the 'is' operator with an invalid value
         // 'is' only accepts null/not null/true/false, so 'badvalue' triggers a syntax error
-        await selectColumnFilter({ screen, browser }, 'name')
+        await selectColumnFilter({ screen, context }, 'name')
         await selectOperatorByClick(screen, 'name', 'is')
 
         const valueInput = screen.getByTestId('filter-value-name')
-        const rowsWaiter = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=table-rows-')
+        const rowsWaiter = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=table-rows-')
         await valueInput.fill('badvalue')
-        await browser.keyboard.press('Enter')
+        await screen.keyboard.press('Enter')
         await rowsWaiter
 
         // Should show the friendly filter error, not the scary general error
@@ -1102,7 +1102,7 @@ test.describe('Filter Bar', () => {
   test.describe('Property Switching', () => {
     test('clicking property label opens picker and selecting new column switches the filter', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_prop_switch`
@@ -1119,10 +1119,10 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, 'first_name', '=', 'Alice')
+        await addFilter({ screen, context }, ref, 'first_name', '=', 'Alice')
         await expect(screen.getByTestId('filter-condition-first_name')).toBeVisible()
 
         await switchProperty(screen, 'first_name', 'last_name')
@@ -1136,7 +1136,7 @@ test.describe('Filter Bar', () => {
 
     test('switching between same-type columns preserves compatible operator and value', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_prop_compat`
@@ -1153,19 +1153,19 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, 'first_name', '=', 'Alice')
+        await addFilter({ screen, context }, ref, 'first_name', '=', 'Alice')
         await expect(screen.getByRole('gridcell', 'Bob', { exact: false })).not.toBeVisible()
 
         // '=' is compatible with text→text, so operator and value ("Alice") are preserved
-        const rowsWaiter = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=table-rows-')
+        const rowsWaiter = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=table-rows-')
         await switchProperty(screen, 'first_name', 'last_name')
         await rowsWaiter
 
         // last_name = Alice matches no rows (last names are Smith/Jones)
-        const rows = browser.locator('[role="row"]')
+        const rows = screen.locator('[role="row"]')
         await expect(rows).toHaveCount(1) // header only
       } finally {
         await dropTable(tableName)
@@ -1174,7 +1174,7 @@ test.describe('Filter Bar', () => {
 
     test('switching to column with incompatible operator resets operator', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_prop_incompat`
@@ -1191,15 +1191,15 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
         // '~~' (Like) only exists on text columns, not boolean
-        await selectColumnFilter({ screen, browser }, 'name')
+        await selectColumnFilter({ screen, context }, 'name')
         await selectOperatorByClick(screen, 'name', '~~')
         const valueInput = screen.getByTestId('filter-value-name')
         await valueInput.fill('Alice')
-        await browser.keyboard.press('Enter')
+        await screen.keyboard.press('Enter')
 
         await switchProperty(screen, 'name', 'is_active')
 
@@ -1211,7 +1211,7 @@ test.describe('Filter Bar', () => {
 
     test('Escape closes property picker without changing the filter', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_prop_esc`
@@ -1220,10 +1220,10 @@ test.describe('Filter Bar', () => {
       await createTable(tableName, columnName, [{ name: 'Alice' }, { name: 'Bob' }])
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, columnName, '=', 'Alice')
+        await addFilter({ screen, context }, ref, columnName, '=', 'Alice')
 
         const conditionEl = screen.getByTestId(`filter-condition-${columnName}`)
         await conditionEl
@@ -1233,7 +1233,7 @@ test.describe('Filter Bar', () => {
         const searchInput = screen.getByTestId(`filter-property-search-${columnName}`)
         await expect(searchInput).toBeVisible()
 
-        await browser.keyboard.press('Escape')
+        await screen.keyboard.press('Escape')
 
         await expect(screen.getByTestId(`filter-condition-${columnName}`)).toBeVisible()
         await expect(searchInput).not.toBeVisible()
@@ -1246,7 +1246,7 @@ test.describe('Filter Bar', () => {
   test.describe('Stale Filter Cleanup', () => {
     test('stale filter on dropped column shows filter error with remove button', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const tableName = `${tableNamePrefix}_stale_drop`
@@ -1263,10 +1263,10 @@ test.describe('Filter Bar', () => {
       )
 
       try {
-        await setupFilterBarPage(browser, ref, toUrl(`/project/${ref}/editor?schema=public`))
-        await navigateToTable({ screen, browser }, ref, tableName)
+        await setupFilterBarPage(context, ref, toUrl(`/project/${ref}/editor?schema=public`))
+        await navigateToTable({ screen, context }, ref, tableName)
 
-        await addFilter({ screen, browser }, ref, 'first_name', '=', 'Alice')
+        await addFilter({ screen, context }, ref, 'first_name', '=', 'Alice')
         await expect(screen.getByTestId('filter-condition-first_name')).toBeVisible()
         await expect(screen.getByRole('gridcell', 'Alice', { exact: false })).toBeVisible()
         await expect(screen.getByRole('gridcell', 'Bob', { exact: false })).not.toBeVisible()
@@ -1274,8 +1274,8 @@ test.describe('Filter Bar', () => {
         await query(`ALTER TABLE ${tableName} DROP COLUMN first_name`)
 
         // Wait for the filter bar's debounced URL sync (500ms) before reloading
-        await browser.waitForURL(/filter=/, { timeout: 5000 })
-        await browser.reload()
+        await screen.waitForURL(/filter=/, { timeout: 5000 })
+        await screen.reload()
 
         await expect(
           screen.getByText('No results found — check your filter values', { exact: false })

@@ -5,22 +5,22 @@ import { openPage } from '../../shared/e2e-page.ts'
 
 const GUIDE = '/kb/guides/migrate-from-heroku'
 
-test('home page links to guides', async ({ browser }) => {
-  expect(await openPage(browser, '/kb')).toBeOK()
-  await expect(browser.locator('a[href^="/kb/guides/"]').first()).toBeVisible()
+test('home page links to guides', async ({ screen, context }) => {
+  expect(await openPage(context, '/kb')).toBeOK()
+  await expect(screen.locator('a[href^="/kb/guides/"]').first()).toBeVisible()
 })
 
 for (const { path, canvas } of [
   { path: '/kb', canvas: '[data-warp-canvas]' },
   { path: '/kb/topics/migration', canvas: '[data-frame-glyphs]' },
 ]) {
-  test(`hero on ${path} draws without react`, async ({ browser }) => {
-    await browser.route('**/_astro/client.*.js', (route) => route.abort())
-    await browser.goto(path)
-    await expect(browser.locator(canvas)).toHaveAttribute('width', /^[1-9]/)
+  test(`hero on ${path} draws without react`, async ({ screen, context }) => {
+    await context.route('**/_astro/client.*.js', (route) => route.abort())
+    await screen.navigate(path)
+    await expect(screen.locator(canvas)).toHaveAttribute('width', /^[1-9]/)
     await expect
       .poll(() =>
-        browser.evaluate((selector) => {
+        screen.evaluate((selector) => {
           const element = document.querySelector<HTMLCanvasElement>(selector)
           return (
             element
@@ -34,18 +34,18 @@ for (const { path, canvas } of [
   })
 }
 
-test('topic page links to a guide that renders', async ({ browser }) => {
-  await browser.goto('/kb/topics/migration')
-  await browser.locator('a[href^="/kb/guides/"]').first().click()
-  await expect(browser).toHaveURL(/\/kb\/guides\//)
-  await expect(browser.locator('main article h1')).toBeVisible()
+test('topic page links to a guide that renders', async ({ screen }) => {
+  await screen.navigate('/kb/topics/migration')
+  await screen.locator('a[href^="/kb/guides/"]').first().click()
+  await expect(screen).toHaveURL(/\/kb\/guides\//)
+  await expect(screen.locator('main article h1')).toBeVisible()
 })
 
-test('troubleshooting article renders', async ({ browser }) => {
-  await browser.goto('/kb/topics/troubleshooting')
-  await browser.locator('a[href^="/kb/troubleshooting/"]').first().click()
-  await expect(browser).toHaveURL(/\/kb\/troubleshooting\//)
-  await expect(browser.locator('main article h1')).toBeVisible()
+test('troubleshooting article renders', async ({ screen }) => {
+  await screen.navigate('/kb/topics/troubleshooting')
+  await screen.locator('a[href^="/kb/troubleshooting/"]').first().click()
+  await expect(screen).toHaveURL(/\/kb\/troubleshooting\//)
+  await expect(screen.locator('main article h1')).toBeVisible()
 })
 
 test('guide is available as markdown via .md and Accept header', async ({ request }) => {
@@ -54,7 +54,7 @@ test('guide is available as markdown via .md and Accept header', async ({ reques
     await request.get(GUIDE, { headers: { Accept: 'text/markdown' } }),
   ]) {
     expect(response).toBeOK()
-    expect(response.headers['content-type']).toContain('text/markdown')
+    expect(response.headers.get('content-type')).toContain('text/markdown')
     expect(await response.text()).toMatch(/^# /)
   }
 })

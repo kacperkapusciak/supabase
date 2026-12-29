@@ -1,5 +1,5 @@
 import { expect } from 'e2e'
-import type { Browser } from '@e2e-dev/web'
+import type { WebContext } from '@e2e-dev/web'
 
 import { env } from '../env.config.js'
 import { test } from './support/test.ts'
@@ -22,67 +22,75 @@ test.describe(
     // Client-side navigation (keeps already-loaded chunks/CSS in place). TanStack
     // Router subscribes to popstate, so pushState + popstate triggers SPA
     // navigation without unloading chunks.
-    const routerPush = async (browser: Browser, path: string) => {
-      await browser.evaluate((p) => {
+    const routerPush = async (context: WebContext, path: string) => {
+      await context.screen.evaluate((p) => {
         window.history.pushState({}, '', p)
         return window.dispatchEvent(new PopStateEvent('popstate'))
       }, path)
     }
 
-    const firstEditorHeight = async (browser: Browser) => {
-      const box = await browser.locator('.monaco-editor').first().boundingBox()
+    const firstEditorHeight = async (context: WebContext) => {
+      const box = await context.screen.locator('.monaco-editor').first().boundingBox()
       return box?.height ?? 0
     }
 
-    const openGraphiQL = async (browser: Browser, ref: string) => {
-      await routerPush(browser, `/project/${ref}/integrations/graphiql/graphiql`)
+    const openGraphiQL = async (context: WebContext, ref: string) => {
+      await routerPush(context, `/project/${ref}/integrations/graphiql/graphiql`)
       await expect(
-        browser.locator('.graphiql-container'),
+        context.screen.locator('.graphiql-container'),
         'GraphiQL container should load'
       ).toBeVisible({ timeout: 30000 })
       // GraphiQL mounting its Monaco editor is what injects the global rule that breaks others.
       await expect(
-        browser.locator('.graphiql-query-editor .monaco-editor').first(),
+        context.screen.locator('.graphiql-query-editor .monaco-editor').first(),
         'GraphiQL query editor (Monaco) should mount'
       ).toBeVisible({ timeout: 30000 })
     }
 
-    test('SQL editor stays full height after visiting GraphiQL', async ({ browser, ref }) => {
+    test('SQL editor stays full height after visiting GraphiQL', async ({
+      screen,
+      context,
+      ref,
+    }) => {
       // Baseline: a freshly-loaded SQL editor fills its pane.
-      await browser.goto(`/project/${ref}/sql/new?skip=true`)
+      await screen.navigate(`/project/${ref}/sql/new?skip=true`)
       await expect(
-        browser.locator('.monaco-editor').first(),
+        screen.locator('.monaco-editor').first(),
         'SQL editor Monaco should render'
       ).toBeVisible({ timeout: 30000 })
-      await expect.poll(() => firstEditorHeight(browser), { timeout: 15000 }).toBeGreaterThan(100)
+      await expect.poll(() => firstEditorHeight(context), { timeout: 15000 }).toBeGreaterThan(100)
 
       // Client-side: visit GraphiQL, then come back to the SQL editor.
-      await openGraphiQL(browser, ref)
-      await routerPush(browser, `/project/${ref}/sql/new?skip=true`)
-      await expect(browser).toHaveURL(/\/sql\//, {
+      await openGraphiQL(context, ref)
+      await routerPush(context, `/project/${ref}/sql/new?skip=true`)
+      await expect(screen).toHaveURL(/\/sql\//, {
         timeout: 30000,
       })
-      await browser.locator('.monaco-editor').first().waitFor({ state: 'attached', timeout: 30000 })
+      await screen.locator('.monaco-editor').first().waitFor({ state: 'attached', timeout: 30000 })
 
       // With the bug the wrapper collapses to ~5px. It must stay full height.
       await expect
-        .poll(() => firstEditorHeight(browser), {
+        .poll(() => firstEditorHeight(context), {
           timeout: 15000,
           message: 'SQL editor must not collapse to a sliver after visiting GraphiQL',
         })
         .toBeGreaterThan(100)
     })
 
-    test('SQL editor keeps its own theme after visiting GraphiQL', async ({ browser, ref }) => {
-      await browser.goto(`/project/${ref}/sql/new?skip=true`)
+    test('SQL editor keeps its own theme after visiting GraphiQL', async ({
+      screen,
+      context,
+      ref,
+    }) => {
+      await screen.navigate(`/project/${ref}/sql/new?skip=true`)
       await expect(
-        browser.locator('.monaco-editor').first(),
+        screen.locator('.monaco-editor').first(),
         'SQL editor Monaco should render'
       ).toBeVisible({ timeout: 30000 })
 
-      await openGraphiQL(browser, ref)
-      await routerPush(browser, `/project/${ref}/sql/new?skip=true`)
-      await expect(browser).toHaveURL(/\/sql\//, {
+      await openGraphiQL(context, ref)
+      await routerPush(context, `/project/${ref}/sql/new?skip=true`)
+      await expect(screen).toHaveURL(/\/sql\//, {
         timeout: 30000,
       })
 
@@ -91,7 +99,7 @@ test.describe(
       await expect
         .poll(
           () =>
-            browser.evaluate(() => {
+            screen.evaluate(() => {
               const gqlColor = 'rgb(108, 105, 206)' // #6c69ce — GraphiQL's argument.identifier.gql
               for (const sheet of Array.from(document.styleSheets)) {
                 let rules: CSSRuleList

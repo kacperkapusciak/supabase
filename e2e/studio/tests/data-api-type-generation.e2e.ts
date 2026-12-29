@@ -21,8 +21,8 @@ test.describe(
     // The download runs through the self-hosted pg-meta route; on platform the
     // request goes to the managed API instead.
 
-    test('generates types for exposed schemas only', async ({ screen, browser, ref }) => {
-      await browser.goto(`/project/${ref}/integrations/data_api/docs?page=tables-intro`)
+    test('generates types for exposed schemas only', async ({ screen, context, ref }) => {
+      await screen.navigate(`/project/${ref}/integrations/data_api/docs?page=tables-intro`)
 
       const generateButton = screen.getByRole('button', 'Generate and download types', {
         exact: false,
@@ -32,11 +32,11 @@ test.describe(
         'Generate types button should render on the Tables introduction page'
       ).toBeVisible({ timeout: 30000 })
 
-      const download = await browser.waitForDownload(() => generateButton.click())
+      const download = await context.waitForDownload(() => generateButton.click())
 
       expect(download.suggestedFilename).toBe('supabase.ts')
 
-      const downloadPath = download.absolutePath
+      const downloadPath = download.path
       const types = fs.readFileSync(downloadPath, 'utf-8')
 
       // The public schema is always exposed.

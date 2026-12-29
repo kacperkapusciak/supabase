@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
-import { expect, type Screen } from 'e2e'
-import type { Browser } from '@e2e-dev/web'
+import { expect } from 'e2e'
+import type { WebContext, WebScreen } from '@e2e-dev/web'
 
 import {
   createMaterializedView,
@@ -17,7 +17,7 @@ import { createApiResponseWaiter, waitForApiResponse } from './support/wait-for-
  * Opens the entity context menu in the table editor sidebar.
  * The entity must be the currently-selected one (canEdit = isActive && !isLocked).
  */
-const openEntityContextMenu = async (screen: Screen, entityName: string) => {
+const openEntityContextMenu = async (screen: WebScreen, entityName: string) => {
   const entityButton = screen.getByRole('button', `View ${entityName}`)
   // Interact at the row's left padding: the centre can land on the Unrestricted badge, whose
   // right-side tooltip then covers the menu button and intercepts the click
@@ -27,14 +27,14 @@ const openEntityContextMenu = async (screen: Screen, entityName: string) => {
   await menuButton.click()
 }
 
-const goToTableEditor = async (browser: Browser, ref: string) => {
+const goToTableEditor = async (context: WebContext, ref: string) => {
   const tableLoadWait = createApiResponseWaiter(
-    browser,
+    context,
     'pg-meta',
     ref,
     'query?key=entity-types-public-'
   )
-  await browser.goto(`/project/${ref}/editor?schema=public`)
+  await context.screen.navigate(`/project/${ref}/editor?schema=public`)
   await tableLoadWait
 }
 
@@ -84,15 +84,15 @@ const setupMaterializedViewFixture = async (
 test.describe('table editor — view context menu', () => {
   test('copy view definition copies CREATE VIEW statement to clipboard', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupViewFixture()
-    await goToTableEditor(browser, ref)
+    await goToTableEditor(context, ref)
 
     await openEntityContextMenu(screen, fixture.viewName)
 
-    const definitionWait = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=view-definition-')
+    const definitionWait = waitForApiResponse(context, 'pg-meta', ref, 'query?key=view-definition-')
     await screen.getByRole('menuitem', 'Copy definition', { exact: false }).click()
     await definitionWait
 
@@ -101,18 +101,18 @@ test.describe('table editor — view context menu', () => {
       'success toast should appear after copy'
     ).toBeVisible({ timeout: 15000 })
 
-    const clipboardText: string = await browser.evaluate(() => navigator.clipboard.readText())
+    const clipboardText: string = await screen.evaluate(() => navigator.clipboard.readText())
     expect(clipboardText.toLowerCase()).toContain(`create view`)
     expect(clipboardText.toLowerCase()).toContain(fixture.viewName.toLowerCase())
   })
 
   test('export view as CSV shows confirmation reason and downloads', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupViewFixture()
-    await goToTableEditor(browser, ref)
+    await goToTableEditor(context, ref)
 
     await openEntityContextMenu(screen, fixture.viewName)
     const exportItem = screen.getByRole('menuitem', 'Export data', { exact: false })
@@ -131,15 +131,15 @@ test.describe('table editor — view context menu', () => {
       'confirmation reason text should be visible inside the modal'
     ).toBeVisible()
 
-    const download = await browser.waitForDownload(() =>
+    const download = await context.waitForDownload(() =>
       screen.getByRole('button', 'Submit', { exact: false }).click()
     )
     expect(download.suggestedFilename).toContain('.csv')
   })
 
-  test('export view as SQL shows confirmation and downloads', async ({ screen, browser, ref }) => {
+  test('export view as SQL shows confirmation and downloads', async ({ screen, context, ref }) => {
     await using fixture = await setupViewFixture()
-    await goToTableEditor(browser, ref)
+    await goToTableEditor(context, ref)
 
     await openEntityContextMenu(screen, fixture.viewName)
     const exportItem = screen.getByRole('menuitem', 'Export data', { exact: false })
@@ -153,7 +153,7 @@ test.describe('table editor — view context menu', () => {
       'export confirmation dialog should appear'
     ).toBeVisible({ timeout: 15000 })
 
-    const download = await browser.waitForDownload(() =>
+    const download = await context.waitForDownload(() =>
       screen.getByRole('button', 'Submit', { exact: false }).click()
     )
     expect(download.suggestedFilename).toContain('.sql')
@@ -161,11 +161,11 @@ test.describe('table editor — view context menu', () => {
 
   test('delete view runs DROP VIEW and removes it from the sidebar', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupViewFixture([{ note: 'alpha' }])
-    await goToTableEditor(browser, ref)
+    await goToTableEditor(context, ref)
 
     await openEntityContextMenu(screen, fixture.viewName)
     await screen.getByRole('menuitem', 'Delete view', { exact: false }).click()
@@ -177,11 +177,11 @@ test.describe('table editor — view context menu', () => {
       'confirm dialog title should include the view name'
     ).toBeVisible({ timeout: 15000 })
 
-    const deletePromise = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=view-delete-', {
+    const deletePromise = waitForApiResponse(context, 'pg-meta', ref, 'query?key=view-delete-', {
       method: 'POST',
     })
     const entityTypesPromise = waitForApiResponse(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-'
@@ -200,15 +200,15 @@ test.describe('table editor — view context menu', () => {
 test.describe('table editor — materialized view context menu', () => {
   test('copy materialized view definition copies CREATE statement to clipboard', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupMaterializedViewFixture()
-    await goToTableEditor(browser, ref)
+    await goToTableEditor(context, ref)
 
     await openEntityContextMenu(screen, fixture.mvName)
 
-    const definitionWait = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=view-definition-')
+    const definitionWait = waitForApiResponse(context, 'pg-meta', ref, 'query?key=view-definition-')
     await screen.getByRole('menuitem', 'Copy definition', { exact: false }).click()
     await definitionWait
 
@@ -218,18 +218,18 @@ test.describe('table editor — materialized view context menu', () => {
       timeout: 15000,
     })
 
-    const clipboardText: string = await browser.evaluate(() => navigator.clipboard.readText())
+    const clipboardText: string = await screen.evaluate(() => navigator.clipboard.readText())
     expect(clipboardText.toLowerCase()).toContain('create materialized view')
     expect(clipboardText.toLowerCase()).toContain(fixture.mvName.toLowerCase())
   })
 
   test('export materialized view as CSV shows confirmation and downloads', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupMaterializedViewFixture()
-    await goToTableEditor(browser, ref)
+    await goToTableEditor(context, ref)
 
     await openEntityContextMenu(screen, fixture.mvName)
     const exportItem = screen.getByRole('menuitem', 'Export data', { exact: false })
@@ -243,7 +243,7 @@ test.describe('table editor — materialized view context menu', () => {
       'materialized view-specific confirmation reason should appear'
     ).toBeVisible({ timeout: 15000 })
 
-    const download = await browser.waitForDownload(() =>
+    const download = await context.waitForDownload(() =>
       screen.getByRole('button', 'Submit', { exact: false }).click()
     )
     expect(download.suggestedFilename).toContain('.csv')
@@ -251,11 +251,11 @@ test.describe('table editor — materialized view context menu', () => {
 
   test('delete materialized view runs DROP and removes it from the sidebar', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     await using fixture = await setupMaterializedViewFixture()
-    await goToTableEditor(browser, ref)
+    await goToTableEditor(context, ref)
 
     await openEntityContextMenu(screen, fixture.mvName)
     await screen.getByRole('menuitem', 'Delete view', { exact: false }).click()
@@ -267,14 +267,14 @@ test.describe('table editor — materialized view context menu', () => {
     ).toBeVisible({ timeout: 15000 })
 
     const deletePromise = waitForApiResponse(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=materialized-view-delete-',
       { method: 'POST' }
     )
     const entityTypesPromise = waitForApiResponse(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=entity-types-'

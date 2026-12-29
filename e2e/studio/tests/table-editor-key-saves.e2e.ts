@@ -1,4 +1,5 @@
-import { expect, type Screen } from 'e2e'
+import { expect } from 'e2e'
+import type { WebScreen } from '@e2e-dev/web'
 import type { Web } from './support/test.ts'
 
 import { dropTable, query } from '../utils/db/index.js'
@@ -35,10 +36,10 @@ const getForeignKeys = (table: string) =>
       where c.conrelid = 'public.${table}'::regclass and c.contype = 'f'`
   )
 
-const openEditTablePanel = async ({ screen, browser }: Web, ref: string, table: string) => {
-  await browser.goto(`/project/${ref}/editor?schema=public`)
+const openEditTablePanel = async ({ screen }: Web, ref: string, table: string) => {
+  await screen.navigate(`/project/${ref}/editor?schema=public`)
   await screen.getByRole('button', `View ${table}`).click()
-  await browser.waitForURL(/\/editor\/\d+\?schema=public$/)
+  await screen.waitForURL(/\/editor\/\d+\?schema=public$/)
   await openTableContextMenu(screen, table)
   await screen.getByRole('menuitem', 'Edit table', { exact: false }).click()
   await expect(screen.getByTestId('table-editor-side-panel')).toBeVisible()
@@ -46,7 +47,7 @@ const openEditTablePanel = async ({ screen, browser }: Web, ref: string, table: 
 
 // Edit-table rows are positional: asserting the current value first keeps the
 // index honest if the column order in the fixtures ever changes.
-const renameColumn = async (screen: Screen, index: number, from: string, to: string) => {
+const renameColumn = async (screen: WebScreen, index: number, from: string, to: string) => {
   const input = screen.getByRole('textbox', 'Column name', { exact: false }).nth(index)
   await expect(input, `column ${index} should be ${from}`).toHaveValue(from)
   await input.fill(to)
@@ -55,7 +56,7 @@ const renameColumn = async (screen: Screen, index: number, from: string, to: str
 // Column and foreign key edits never send a table-level update, so there is no
 // `table-update` response to wait for. The panel only closes once every
 // write has succeeded, which makes that the completion signal.
-const saveTable = async (screen: Screen) => {
+const saveTable = async (screen: WebScreen) => {
   await screen.getByRole('button', 'Save', { exact: false }).first().click()
   await expect(
     screen.getByTestId('table-editor-side-panel'),
@@ -68,7 +69,7 @@ const saveTable = async (screen: Screen) => {
 // selection in the picker (it lists the pending column names), so the caller
 // passes the new name to select it again; Save stays disabled otherwise.
 const setForeignKeyDeleteActionToCascade = async (
-  screen: Screen,
+  screen: WebScreen,
   renamedSource?: { table: string; column: string }
 ) => {
   await screen.getByRole('heading', 'Foreign keys', { exact: false }).scrollIntoView()
@@ -92,7 +93,7 @@ const setForeignKeyDeleteActionToCascade = async (
 test.describe('Table editor key saves', () => {
   test('renaming a primary key column keeps the existing primary key', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const runId = crypto.randomUUID().slice(0, 8)
@@ -125,7 +126,7 @@ test.describe('Table editor key saves', () => {
     const [before] = await getPrimaryKeys(parent)
     expect(before.column_name).toBe('id')
 
-    await openEditTablePanel({ screen, browser }, ref, parent)
+    await openEditTablePanel({ screen, context }, ref, parent)
     await renameColumn(screen, 0, 'id', 'parent_key')
     await saveTable(screen)
 
@@ -147,7 +148,7 @@ test.describe('Table editor key saves', () => {
 
   test('editing a foreign key while renaming its source column keeps it on the renamed column', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const runId = crypto.randomUUID().slice(0, 8)
@@ -176,7 +177,7 @@ test.describe('Table editor key saves', () => {
       }
     )
 
-    await openEditTablePanel({ screen, browser }, ref, users)
+    await openEditTablePanel({ screen, context }, ref, users)
     await renameColumn(screen, 1, 'org_id', 'organization_id')
     await setForeignKeyDeleteActionToCascade(screen, { table: users, column: 'organization_id' })
     await saveTable(screen)
@@ -193,7 +194,7 @@ test.describe('Table editor key saves', () => {
 
   test('editing a self-referencing foreign key while renaming the referenced column keeps it intact', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const runId = crypto.randomUUID().slice(0, 8)
@@ -215,7 +216,7 @@ test.describe('Table editor key saves', () => {
       }
     )
 
-    await openEditTablePanel({ screen, browser }, ref, nodes)
+    await openEditTablePanel({ screen, context }, ref, nodes)
     await renameColumn(screen, 0, 'id', 'node_id')
     await setForeignKeyDeleteActionToCascade(screen)
     await saveTable(screen)

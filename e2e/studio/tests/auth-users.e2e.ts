@@ -4,20 +4,20 @@ import { createUserViaUI, deleteUserViaUI, navigateToAuthUsers } from './support
 import { test } from './support/test.ts'
 
 test.describe('auth users list refresh', () => {
-  test.beforeEach(async ({ screen, browser, ref }) => {
-    await navigateToAuthUsers({ screen, browser }, ref)
+  test.beforeEach(async ({ screen, context, ref }) => {
+    await navigateToAuthUsers({ screen, context }, ref)
   })
 
   test('should automatically refresh users list after creating a user', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const testEmail = `test-create-${Date.now()}@example.com`
     const testPassword = 'testpassword123'
 
     // Create user via UI - this verifies the user appears in the table
-    await createUserViaUI({ screen, browser }, ref, testEmail, testPassword)
+    await createUserViaUI({ screen, context }, ref, testEmail, testPassword)
 
     // Verify the user details are correct
     const userRow = screen.getByRole('row').filter({ hasText: testEmail })
@@ -25,12 +25,12 @@ test.describe('auth users list refresh', () => {
     await expect(userRow.getByText('Email', { exact: false })).toBeVisible()
 
     // Clean up: delete the user - this verifies the user is removed from the table
-    await deleteUserViaUI({ screen, browser }, ref, testEmail)
+    await deleteUserViaUI({ screen, context }, ref, testEmail)
   })
 
   test('should automatically refresh users list after creating multiple users', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const testUsers = [
@@ -41,19 +41,19 @@ test.describe('auth users list refresh', () => {
 
     // Create multiple users - each creation verifies the user appears in the table
     for (const user of testUsers) {
-      await createUserViaUI({ screen, browser }, ref, user.email, user.password)
+      await createUserViaUI({ screen, context }, ref, user.email, user.password)
     }
 
     // Clean up: delete all test users - each deletion verifies the user is removed
     for (const user of testUsers) {
-      await deleteUserViaUI({ screen, browser }, ref, user.email)
+      await deleteUserViaUI({ screen, context }, ref, user.email)
     }
   })
 })
 
 test('should show web3 users as enabled when the matching web3 provider is enabled', async ({
   screen,
-  browser,
+  context,
   ref,
 }) => {
   test.skip(
@@ -63,7 +63,7 @@ test('should show web3 users as enabled when the matching web3 provider is enabl
 
   const userId = '11111111-1111-4111-8111-111111111111'
 
-  await browser.route('**/platform/pg-meta/*/query**', async (route) => {
+  await context.route('**/platform/pg-meta/*/query**', async (route) => {
     const key = new URL(route.request.url).searchParams.get('key')
     if (key !== `user-${userId}`) return route.continue()
 
@@ -102,7 +102,7 @@ test('should show web3 users as enabled when the matching web3 provider is enabl
     })
   })
 
-  await browser.route('**/platform/auth/*/config**', async (route) => {
+  await context.route('**/platform/auth/*/config**', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -114,9 +114,9 @@ test('should show web3 users as enabled when the matching web3 provider is enabl
     })
   })
 
-  await browser.goto(`/project/${ref}/auth/users?show=${userId}`)
+  await screen.navigate(`/project/${ref}/auth/users?show=${userId}`)
 
-  const providerRow = browser
+  const providerRow = screen
     .locator('div[class*="bg-surface-100"]')
     .filter({ has: screen.getByRole('link', 'Configure web3 provider', { exact: false }) })
     .last()
@@ -125,10 +125,10 @@ test('should show web3 users as enabled when the matching web3 provider is enabl
   await expect(providerRow).not.toContainText('Disabled')
 })
 
-test('should close the user panel from its close button', async ({ screen, browser, ref }) => {
+test('should close the user panel from its close button', async ({ screen, context, ref }) => {
   const userId = '22222222-2222-4222-8222-222222222222'
 
-  await browser.route('**/platform/pg-meta/*/query**', async (route) => {
+  await context.route('**/platform/pg-meta/*/query**', async (route) => {
     const key = new URL(route.request.url).searchParams.get('key')
     if (key !== `user-${userId}`) return route.continue()
 
@@ -160,7 +160,7 @@ test('should close the user panel from its close button', async ({ screen, brows
     })
   })
 
-  await browser.goto(`/project/${ref}/auth/users?show=${userId}`)
+  await screen.navigate(`/project/${ref}/auth/users?show=${userId}`)
 
   await expect(screen.getByRole('tab', 'Overview', { exact: false })).toBeVisible()
 
@@ -169,5 +169,5 @@ test('should close the user panel from its close button', async ({ screen, brows
   await screen.getByRole('button', 'Close panel', { exact: false }).click()
 
   await expect(screen.getByRole('tab', 'Overview', { exact: false })).toBeHidden()
-  await expect.poll(async () => new URL(await browser.url()).searchParams.get('show')).toBeNull()
+  await expect.poll(async () => new URL(await screen.url()).searchParams.get('show')).toBeNull()
 })

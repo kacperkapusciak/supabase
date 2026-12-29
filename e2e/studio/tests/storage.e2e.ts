@@ -1,6 +1,6 @@
 import path from 'path'
 import { expect } from 'e2e'
-import type { Browser } from '@e2e-dev/web'
+import type { WebContext } from '@e2e-dev/web'
 
 import { env } from '../env.config.js'
 import { expectClipboardValue } from './support/clipboard.ts'
@@ -23,27 +23,27 @@ import {
 import { test, withSetupCleanup } from './support/test.ts'
 import { waitForApiResponse } from './support/wait-for-response.ts'
 
-const urlParam = async (browser: Browser, name: string) =>
-  new URL(await browser.url()).searchParams.get(name)
+const urlParam = async (context: WebContext, name: string) =>
+  new URL(await context.screen.url()).searchParams.get(name)
 
 const bucketNamePrefix = 'pw_bucket'
 
 test.describe('Storage', () => {
-  test.beforeEach(async ({ browser, ref }) => {
-    await navigateToStorageFiles(browser, ref)
+  test.beforeEach(async ({ context, ref }) => {
+    await navigateToStorageFiles(context, ref)
   })
 
-  test('can navigate to storage page', async ({ screen, browser, ref }) => {
+  test('can navigate to storage page', async ({ screen, ref }) => {
     await expect(
       screen.getByRole('button', 'New bucket', { exact: false }),
       'New bucket button should be visible'
     ).toBeVisible()
 
     // Verify we're on the storage files page
-    await expect(browser).toHaveURL(new RegExp(`/project/${ref}/storage/files`))
+    await expect(screen).toHaveURL(new RegExp(`/project/${ref}/storage/files`))
   })
 
-  test('can create a private bucket', async ({ screen, browser, ref }) => {
+  test('can create a private bucket', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_private`
 
     await using _ = await withSetupCleanup(
@@ -54,7 +54,7 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await createBucket({ screen, browser }, ref, bucketName, false)
+    await createBucket({ screen, context }, ref, bucketName, false)
 
     // Verify it's marked as private (no "Public" badge should be visible)
     const bucketRow = screen.getByRole('row').filter({ hasText: bucketName })
@@ -65,7 +65,7 @@ test.describe('Storage', () => {
     ).not.toBeVisible()
   })
 
-  test('can create a public bucket', async ({ screen, browser, ref }) => {
+  test('can create a public bucket', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_public`
 
     await using _ = await withSetupCleanup(
@@ -76,7 +76,7 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await createBucket({ screen, browser }, ref, bucketName, true)
+    await createBucket({ screen, context }, ref, bucketName, true)
 
     // Verify it's marked as public - wait for the badge to appear
     const bucketRow = screen.getByRole('row').filter({ hasText: bucketName })
@@ -86,7 +86,7 @@ test.describe('Storage', () => {
     await expect(bucketRow.getByText('Public'), 'Bucket should be marked as Public').toBeVisible()
   })
 
-  test('can edit bucket settings', async ({ screen, browser, ref }) => {
+  test('can edit bucket settings', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_edit`
 
     // Create a fresh private bucket via API
@@ -98,10 +98,10 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
+    await navigateToStorageFiles(context, ref)
 
     // Navigate to the bucket
-    await navigateToBucket({ screen, browser }, ref, bucketName)
+    await navigateToBucket({ screen, context }, ref, bucketName)
 
     // Open edit bucket dropdown
     await screen.getByRole('button', 'Edit bucket', { exact: false }).click()
@@ -113,7 +113,7 @@ test.describe('Storage', () => {
     await publicToggle.click()
 
     // Save changes
-    const apiPromise = waitForApiResponse(browser, 'storage', ref, `buckets/${bucketName}`, {
+    const apiPromise = waitForApiResponse(context, 'storage', ref, `buckets/${bucketName}`, {
       method: 'PATCH',
     })
     await screen.getByRole('button', 'Save', { exact: false }).click()
@@ -126,7 +126,7 @@ test.describe('Storage', () => {
     ).toBeVisible()
   })
 
-  test('can delete a bucket', async ({ screen, browser, ref }) => {
+  test('can delete a bucket', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_delbkt`
 
     // Create a bucket via API
@@ -138,10 +138,10 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
+    await navigateToStorageFiles(context, ref)
 
     // Delete it via UI
-    await deleteBucket({ screen, browser }, ref, bucketName)
+    await deleteBucket({ screen, context }, ref, bucketName)
 
     // Verify it's gone
     await expect(
@@ -150,7 +150,7 @@ test.describe('Storage', () => {
     ).not.toBeVisible()
   })
 
-  test('can search for buckets', async ({ screen, browser, ref }) => {
+  test('can search for buckets', async ({ screen, context, ref }) => {
     const bucketName1 = `${bucketNamePrefix}_search_1`
     const bucketName2 = `${bucketNamePrefix}_search_2`
 
@@ -165,7 +165,7 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName2)
       }
     )
-    await navigateToStorageFiles(browser, ref)
+    await navigateToStorageFiles(context, ref)
 
     // Search for first bucket
     const searchInput = screen.getByPlaceholder('Search for a bucket', { exact: false })
@@ -195,7 +195,7 @@ test.describe('Storage', () => {
     ).toBeVisible()
   })
 
-  test('can upload a file', async ({ screen, browser, ref }) => {
+  test('can upload a file', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_upload`
     const fileName = 'test-file.txt'
 
@@ -208,15 +208,15 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
 
     // Upload a file
     const filePath = path.join(import.meta.dirname, '../features/files', fileName)
-    await uploadFile({ screen, browser }, filePath, fileName)
+    await uploadFile({ screen, context }, filePath, fileName)
   })
 
-  test('can create a folder', async ({ screen, browser, ref }) => {
+  test('can create a folder', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_newfolder`
     const folderName = 'test_folder'
 
@@ -229,14 +229,14 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
 
     // Create a folder
-    await createFolder({ screen, browser }, folderName)
+    await createFolder({ screen, context }, folderName)
   })
 
-  test('deep links to a nested folder and file via the URL', async ({ screen, browser, ref }) => {
+  test('deep links to a nested folder and file via the URL', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_deeplink`
     const folderName = 'deeplink_folder'
     const fileName = 'test-file.txt'
@@ -249,50 +249,50 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
 
     // Creating a folder drills into it, so the upload lands inside the folder
-    await createFolder({ screen, browser }, folderName)
+    await createFolder({ screen, context }, folderName)
     await expect(screen.getByText('Drop your files here', { exact: false })).toBeVisible()
     const filePath = path.join(import.meta.dirname, '../features/files', fileName)
-    await uploadFile({ screen, browser }, filePath, fileName)
+    await uploadFile({ screen, context }, filePath, fileName)
 
     // Reload at the bucket root so opening the folder is a real navigation rather than
     // the store drilling in on its own — only the former pushes a history entry
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
-    await browser.locator(`[title*="${folderName}" i]`).click()
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
+    await screen.locator(`[title*="${folderName}" i]`).click()
     // Compare the parsed params rather than regex-matching the URL, so dots and other
     // regex metacharacters in file names are treated literally
-    await expect.poll(() => urlParam(browser, 'path')).toBe(folderName)
+    await expect.poll(() => urlParam(context, 'path')).toBe(folderName)
 
     // Opening the file records it in the URL alongside the folder
-    await browser.locator(`[title*="${fileName}" i]`).click()
-    await expect.poll(() => urlParam(browser, 'path')).toBe(folderName)
-    await expect.poll(() => urlParam(browser, 'preview')).toBe(fileName)
+    await screen.locator(`[title*="${fileName}" i]`).click()
+    await expect.poll(() => urlParam(context, 'path')).toBe(folderName)
+    await expect.poll(() => urlParam(context, 'preview')).toBe(fileName)
 
     // A reload restores the same location rather than dropping back to bucket root
-    const deepLink = await browser.url()
-    await browser.reload()
+    const deepLink = await screen.url()
+    await screen.reload()
     await expect(
-      browser.locator(`[title*="${fileName}" i]`),
+      screen.locator(`[title*="${fileName}" i]`),
       'File should still be visible after reloading the deep link'
     ).toBeVisible()
-    expect(await browser.url()).toBe(deepLink)
+    expect(await screen.url()).toBe(deepLink)
 
     // Back walks up out of the folder
-    await browser.back()
-    await expect.poll(() => urlParam(browser, 'path')).toBe(null)
+    await screen.back()
+    await expect.poll(() => urlParam(context, 'path')).toBe(null)
     await expect(
-      browser.locator(`[title*="${folderName}" i]`),
+      screen.locator(`[title*="${folderName}" i]`),
       'Should be back at bucket root showing the folder'
     ).toBeVisible()
 
     await deleteBucketViaApi(bucketName)
   })
 
-  test('can rename a file', async ({ screen, browser, ref }) => {
+  test('can rename a file', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_rename_file`
     const fileName = 'test-file.txt'
     const newFileName = 'renamed-file.txt'
@@ -306,17 +306,17 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
 
     const filePath = path.join(import.meta.dirname, '../features/files', fileName)
-    await uploadFile({ screen, browser }, filePath, fileName)
+    await uploadFile({ screen, context }, filePath, fileName)
 
     // Rename the file
-    await renameItem({ screen, browser }, fileName, newFileName)
+    await renameItem({ screen, context }, fileName, newFileName)
   })
 
-  test('can rename a folder', async ({ screen, browser, ref }) => {
+  test('can rename a folder', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_mvdir`
     const folderName = 'old_folder'
     const newFolderName = 'new_folder'
@@ -330,16 +330,16 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
 
-    await createFolder({ screen, browser }, folderName)
+    await createFolder({ screen, context }, folderName)
 
     // Rename the folder
-    await renameItem({ screen, browser }, folderName, newFolderName)
+    await renameItem({ screen, context }, folderName, newFolderName)
   })
 
-  test('can copy a file url regardless of the opened folders', async ({ screen, browser, ref }) => {
+  test('can copy a file url regardless of the opened folders', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_urls`
     const folderName = 'test_folder'
     const rootFileName = 'test-file.txt'
@@ -356,31 +356,31 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
-    await uploadFile({ screen, browser }, rootFilePath, rootFileName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
+    await uploadFile({ screen, context }, rootFilePath, rootFileName)
     // Create a folder
-    await createFolder({ screen, browser }, folderName)
+    await createFolder({ screen, context }, folderName)
     // Wait for the folder file input
     await expect(screen.getByText('Drop your files here', { exact: false })).toBeVisible()
-    await uploadFile({ screen, browser }, folderFilePath, folderFileName)
+    await uploadFile({ screen, context }, folderFilePath, folderFileName)
 
     // Right-click on the folder file to open context menu
-    const folderFile = browser.locator(`[title*="${folderFileName}" i]`)
+    const folderFile = screen.locator(`[title*="${folderFileName}" i]`)
     await folderFile.secondaryTap()
     await screen.getByRole('menuitem', 'Get URL', { exact: false }).click()
     await expectClipboardValue({
-      browser,
+      context,
       value: `storage/v1/object/public/${bucketName}/${folderName}/${folderFileName}`,
     })
     await expect(screen.getByRole('menuitem', 'Get URL', { exact: false })).not.toBeVisible()
 
     // Right-click on the root file to open context menu while the folder is still open
-    const rootFile = browser.locator(`[title*="${rootFileName}" i]`)
+    const rootFile = screen.locator(`[title*="${rootFileName}" i]`)
     await rootFile.secondaryTap()
     await screen.getByRole('menuitem', 'Get URL', { exact: false }).click()
     await expectClipboardValue({
-      browser,
+      context,
       value: `storage/v1/object/public/${bucketName}/${rootFileName}`,
     })
     await expect(screen.getByRole('menuitem', 'Get URL', { exact: false })).not.toBeVisible()
@@ -389,7 +389,7 @@ test.describe('Storage', () => {
     await screen.getByRole('button', `${folderFileName} actions`, { exact: false }).click()
     await screen.getByRole('menuitem', 'Get URL', { exact: false }).click()
     await expectClipboardValue({
-      browser,
+      context,
       value: `storage/v1/object/public/${bucketName}/${folderName}/${folderFileName}`,
     })
     await expect(screen.getByRole('menuitem', 'Get URL', { exact: false })).not.toBeVisible()
@@ -398,7 +398,7 @@ test.describe('Storage', () => {
     await screen.getByRole('button', `${rootFileName} actions`, { exact: false }).click()
     await screen.getByRole('menuitem', 'Get URL', { exact: false }).click()
     await expectClipboardValue({
-      browser,
+      context,
       value: `storage/v1/object/public/${bucketName}/${rootFileName}`,
     })
     await expect(screen.getByRole('menuitem', 'Get URL', { exact: false })).not.toBeVisible()
@@ -407,7 +407,7 @@ test.describe('Storage', () => {
     await folderFile.click()
     await screen.getByRole('button', 'Get URL', { exact: false }).click()
     await expectClipboardValue({
-      browser,
+      context,
       value: `storage/v1/object/public/${bucketName}/${folderName}/${folderFileName}`,
     })
 
@@ -415,12 +415,12 @@ test.describe('Storage', () => {
     await rootFile.click()
     await screen.getByRole('button', 'Get URL', { exact: false }).click()
     await expectClipboardValue({
-      browser,
+      context,
       value: `storage/v1/object/public/${bucketName}/${rootFileName}`,
     })
   })
 
-  test('resets folder name when renaming with empty string', async ({ screen, browser, ref }) => {
+  test('resets folder name when renaming with empty string', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_reset_enter`
     const folderName = 'folder_to_rename'
 
@@ -433,12 +433,12 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
-    await createFolder({ screen, browser }, folderName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
+    await createFolder({ screen, context }, folderName)
 
     // Right-click on the folder to open context menu
-    const folder = browser.locator(`[title*="${folderName}" i]`)
+    const folder = screen.locator(`[title*="${folderName}" i]`)
     await expect(folder, `Folder ${folderName} should be visible`).toBeVisible()
     await folder.secondaryTap()
 
@@ -446,7 +446,7 @@ test.describe('Storage', () => {
     await screen.getByRole('menuitem', 'Rename', { exact: false }).click()
 
     // Clear the input and press Enter with empty name
-    const nameInput = getStorageRowNameInput(browser)
+    const nameInput = getStorageRowNameInput(context)
     await expect(nameInput, 'Rename input should be visible').toBeVisible()
     await nameInput.clear()
     await nameInput.press('Enter')
@@ -456,14 +456,14 @@ test.describe('Storage', () => {
 
     // Verify the folder name is reset to original
     await expect(
-      browser.locator(`[title*="${folderName}" i]`),
+      screen.locator(`[title*="${folderName}" i]`),
       'Folder should retain its original name'
     ).toBeVisible()
   })
 
   test('resets folder name when clicking outside with empty string', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const bucketName = `${bucketNamePrefix}_reset_blur`
@@ -478,12 +478,12 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
-    await createFolder({ screen, browser }, folderName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
+    await createFolder({ screen, context }, folderName)
 
     // Right-click on the folder to open context menu
-    const folder = browser.locator(`[title*="${folderName}" i]`)
+    const folder = screen.locator(`[title*="${folderName}" i]`)
     await expect(folder, `Folder ${folderName} should be visible`).toBeVisible()
     await folder.secondaryTap()
 
@@ -491,7 +491,7 @@ test.describe('Storage', () => {
     await screen.getByRole('menuitem', 'Rename', { exact: false }).click()
 
     // Clear the input and click outside to blur
-    const nameInput = getStorageRowNameInput(browser)
+    const nameInput = getStorageRowNameInput(context)
     await expect(nameInput, 'Rename input should be visible').toBeVisible()
     await nameInput.clear()
 
@@ -500,12 +500,12 @@ test.describe('Storage', () => {
 
     // Verify the folder name is reset to original
     await expect(
-      browser.locator(`[title*="${folderName}" i]`),
+      screen.locator(`[title*="${folderName}" i]`),
       'Folder should retain its original name after blur'
     ).toBeVisible()
   })
 
-  test('resets storage view when switching buckets', async ({ screen, browser, ref }) => {
+  test('resets storage view when switching buckets', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_navigation`
     const bucketName2 = `${bucketNamePrefix}2_navigation`
     const folderName = 'folder_navigation'
@@ -522,24 +522,24 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName2)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
 
     // create a folder and add a file
-    await createFolder({ screen, browser }, folderName)
+    await createFolder({ screen, context }, folderName)
     // Open the folder
-    await browser.locator(`[title*="${folderName}" i]`).click()
+    await screen.locator(`[title*="${folderName}" i]`).click()
     const filePath = path.join(import.meta.dirname, '../features/files', fileName)
-    await uploadFile({ screen, browser }, filePath, fileName)
+    await uploadFile({ screen, context }, filePath, fileName)
 
     // Navigate to bucket list
     await screen.getByRole('link', 'Files', { exact: false }).nth(1).click()
     // Navigate to the 2nd bucket
-    await navigateToBucket({ screen, browser }, ref, bucketName2)
-    await expect(browser.locator(`[title*="${fileName}" i]`)).not.toBeVisible()
+    await navigateToBucket({ screen, context }, ref, bucketName2)
+    await expect(screen.locator(`[title*="${fileName}" i]`)).not.toBeVisible()
   })
 
-  test('can delete a file', async ({ screen, browser, ref }) => {
+  test('can delete a file', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_delete_file`
     const fileName = 'test-file.txt'
 
@@ -552,17 +552,17 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
 
     const filePath = path.join(import.meta.dirname, '../features/files', fileName)
-    await uploadFile({ screen, browser }, filePath, fileName)
+    await uploadFile({ screen, context }, filePath, fileName)
 
     // Delete the file
-    await deleteItem({ screen, browser }, fileName)
+    await deleteItem({ screen, context }, fileName)
   })
 
-  test('Deleting a file preserves the current filter', async ({ screen, browser, ref }) => {
+  test('Deleting a file preserves the current filter', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_delete_file_filter`
     const fileName = 'test-file.txt'
 
@@ -575,39 +575,39 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
 
     await uploadFile(
-      { screen, browser },
+      { screen, context },
       path.join(import.meta.dirname, '../features/files', 'test-file.txt'),
       'test-file.txt'
     )
     await uploadFile(
-      { screen, browser },
+      { screen, context },
       path.join(import.meta.dirname, '../features/files', 'test-file-2.txt'),
       'test-file-2.txt'
     )
     await uploadFile(
-      { screen, browser },
+      { screen, context },
       path.join(import.meta.dirname, '../features/files', 'another-file.txt'),
       'another-file.txt'
     )
     await screen.getByPlaceholder('Search in root directory...', { exact: false }).fill('test')
-    await expect(browser.locator('[title*="another-file.txt" i]')).toHaveCount(0)
-    await expect(browser.locator('[title*="test-file.txt" i]')).toHaveCount(1)
-    await expect(browser.locator('[title*="test-file-2.txt" i]')).toHaveCount(1)
+    await expect(screen.locator('[title*="another-file.txt" i]')).toHaveCount(0)
+    await expect(screen.locator('[title*="test-file.txt" i]')).toHaveCount(1)
+    await expect(screen.locator('[title*="test-file-2.txt" i]')).toHaveCount(1)
 
     // Delete the file
-    await deleteItem({ screen, browser }, fileName)
+    await deleteItem({ screen, context }, fileName)
 
     // Check the filter is still applied
-    await expect(browser.locator('[title*="test-file.txt" i]')).toHaveCount(0)
-    await expect(browser.locator('[title*="test-file-2.txt" i]')).toHaveCount(1)
-    await expect(browser.locator('[title*="another-file.txt" i]')).toHaveCount(0)
+    await expect(screen.locator('[title*="test-file.txt" i]')).toHaveCount(0)
+    await expect(screen.locator('[title*="test-file-2.txt" i]')).toHaveCount(1)
+    await expect(screen.locator('[title*="another-file.txt" i]')).toHaveCount(0)
   })
 
-  test('can delete a folder', async ({ screen, browser, ref }) => {
+  test('can delete a folder', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_delete_folder`
     const folderName = 'test_folder'
 
@@ -620,15 +620,15 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
-    await createFolder({ screen, browser }, folderName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
+    await createFolder({ screen, context }, folderName)
 
     // Delete the folder
-    await deleteItem({ screen, browser }, folderName)
+    await deleteItem({ screen, context }, folderName)
   })
 
-  test('can download a file', async ({ screen, browser, ref }) => {
+  test('can download a file', async ({ screen, context, ref }) => {
     const bucketName = `${bucketNamePrefix}_download`
     const fileName = 'test-file.txt'
 
@@ -641,14 +641,14 @@ test.describe('Storage', () => {
         await deleteBucketViaApi(bucketName)
       }
     )
-    await navigateToStorageFiles(browser, ref)
-    await navigateToBucket({ screen, browser }, ref, bucketName)
+    await navigateToStorageFiles(context, ref)
+    await navigateToBucket({ screen, context }, ref, bucketName)
 
     const filePath = path.join(import.meta.dirname, '../features/files', fileName)
-    await uploadFile({ screen, browser }, filePath, fileName)
+    await uploadFile({ screen, context }, filePath, fileName)
 
     // Download the file
-    await downloadFile({ screen, browser }, fileName)
+    await downloadFile({ screen, context }, fileName)
   })
 })
 
@@ -656,9 +656,9 @@ test.describe(
   'Storage Settings - Self Hosted',
   { skip: env.IS_PLATFORM && 'Storage settings are only disabled on self-hosted' },
   () => {
-    test('settings tab should not be visible in navigation', async ({ screen, browser, ref }) => {
+    test('settings tab should not be visible in navigation', async ({ screen, ref }) => {
       // Navigate to storage files page
-      await browser.goto(`/project/${ref}/storage/files`)
+      await screen.navigate(`/project/${ref}/storage/files`)
 
       // Wait for the page to load
       await expect(
@@ -677,18 +677,14 @@ test.describe(
         'Policies tab should be visible'
       ).toBeVisible()
       await expect(
-        browser.locator(`a[href="/project/${ref}/storage/files/settings"]`),
+        screen.locator(`a[href="/project/${ref}/storage/files/settings"]`),
         'Settings tab should NOT be visible for self-hosted'
       ).not.toBeVisible()
     })
 
-    test('direct navigation to settings page should show error', async ({
-      screen,
-      browser,
-      ref,
-    }) => {
+    test('direct navigation to settings page should show error', async ({ screen, ref }) => {
       // Navigate directly to the settings page
-      await browser.goto(`/project/${ref}/storage/files/settings`)
+      await screen.navigate(`/project/${ref}/storage/files/settings`)
 
       // Should show an error message indicating settings are not available
       await expect(

@@ -1,4 +1,5 @@
-import { expect, type Screen } from 'e2e'
+import { expect } from 'e2e'
+import type { WebScreen } from '@e2e-dev/web'
 
 import { expectClipboardValue } from './support/clipboard.ts'
 import { createTable, dropTable, query } from '../utils/db/index.js'
@@ -6,7 +7,7 @@ import { dismissToastsIfAny } from './support/dismiss-toast.ts'
 import { test, withSetupCleanup } from './support/test.ts'
 import { createApiResponseWaiter, waitForApiResponse } from './support/wait-for-response.ts'
 
-async function focusTableInVisualizer(screen: Screen, tableName: string) {
+async function focusTableInVisualizer(screen: WebScreen, tableName: string) {
   await screen.getByTestId('find-table-selector').click()
   await screen.getByPlaceholder('Find table…', { exact: false }).fill(tableName)
   await screen.getByRole('option', tableName).click()
@@ -14,7 +15,7 @@ async function focusTableInVisualizer(screen: Screen, tableName: string) {
 
 test.describe('Database', () => {
   test.describe('Schema Visualizer', () => {
-    test('actions works as expected', async ({ screen, browser, ref }) => {
+    test('actions works as expected', async ({ screen, context, ref }) => {
       const databaseTableName = 'pw_database_schema_table'
       const databaseColumnName = 'pw_database_schema_column'
       await using _ = await withSetupCleanup(
@@ -26,7 +27,7 @@ test.describe('Database', () => {
         }
       )
 
-      await browser.goto(`/project/${ref}/database/schemas?schema=public`)
+      await screen.navigate(`/project/${ref}/database/schemas?schema=public`)
 
       // Gate on the UI, not the pg-meta XHR: under the TanStack build the
       // schema is delivered via the SSR stream, so a `waitForResponse` for the
@@ -52,7 +53,7 @@ test.describe('Database', () => {
         `  CONSTRAINT ${databaseTableName}_pkey PRIMARY KEY (id)`,
       ]
       await expect(async () => {
-        const clipboard = await browser.evaluate(() => navigator.clipboard.readText())
+        const clipboard = await screen.evaluate(() => navigator.clipboard.readText())
         // The trailing " (" disambiguates from tables sharing this name as a prefix.
         const start = clipboard.indexOf(`CREATE TABLE public.${databaseTableName} (`)
         expect(start, 'clipboard should contain the table definition').toBeGreaterThanOrEqual(0)
@@ -66,11 +67,11 @@ test.describe('Database', () => {
         timeout: 15000,
       })
       await dismissToastsIfAny(screen)
-      await expect(browser.locator('[data-sonner-toast]')).toHaveCount(0)
+      await expect(screen.locator('[data-sonner-toast]')).toHaveCount(0)
 
       // downloads schema diagram when export is triggered
       await screen.getByRole('button', 'Export options', { exact: false }).click()
-      const download = await browser.waitForDownload(() =>
+      const download = await context.waitForDownload(() =>
         screen.getByRole('menuitem', 'Download as PNG', { exact: false }).click()
       )
       expect(download.suggestedFilename).toContain('.png')
@@ -79,7 +80,7 @@ test.describe('Database', () => {
         screen.getByText('Successfully downloaded as PNG', { exact: false })
       ).toBeVisible({ timeout: 15000 })
       await dismissToastsIfAny(screen)
-      await expect(browser.locator('[data-sonner-toast]')).toHaveCount(0)
+      await expect(screen.locator('[data-sonner-toast]')).toHaveCount(0)
 
       // changing schema -> auth
       await screen.getByTestId('schema-selector').click()
@@ -96,7 +97,7 @@ test.describe('Database', () => {
       }
     })
 
-    test('table actions work as expected', async ({ screen, browser, ref }) => {
+    test('table actions work as expected', async ({ screen, context, ref }) => {
       const databaseTableName = 'pw_database_schema_table_actions'
       const databaseColumnName = 'pw_database_schema_column_table_actions'
       await using _ = await withSetupCleanup(
@@ -107,7 +108,7 @@ test.describe('Database', () => {
           await dropTable(databaseTableName)
         }
       )
-      await browser.goto(`/project/${ref}/database/schemas?schema=public`)
+      await screen.navigate(`/project/${ref}/database/schemas?schema=public`)
 
       // Gate on the UI, not the pg-meta XHR: under the TanStack build the
       // schema is delivered via the SSR stream, so a `waitForResponse` for the
@@ -157,7 +158,7 @@ test.describe('Database', () => {
       await expect(copyTableNameMenuItem).toBeVisible()
       await copyTableNameMenuItem.press('Enter')
       await expect(copyTableNameMenuItem).not.toBeVisible()
-      await expectClipboardValue({ browser, value: databaseTableName, exact: true })
+      await expectClipboardValue({ context, value: databaseTableName, exact: true })
 
       await tableActionsButton.click()
       const viewInTableEditorMenuItem = screen.getByRole('menuitem', 'View in Table Editor', {
@@ -165,11 +166,11 @@ test.describe('Database', () => {
       })
       await expect(viewInTableEditorMenuItem).toBeVisible()
       await viewInTableEditorMenuItem.press('Enter')
-      await browser.waitForURL(/.*\/editor\/\d+/)
+      await screen.waitForURL(/.*\/editor\/\d+/)
       await expect(screen.getByRole('tab', databaseTableName, { exact: false })).toBeVisible()
     })
 
-    test('columns actions work as expected', async ({ screen, browser, ref }) => {
+    test('columns actions work as expected', async ({ screen, context, ref }) => {
       const databaseTableName = 'pw_database_schema_columns_actions'
       const databaseColumnName = 'pw_database_schema_column_actions'
       await using _ = await withSetupCleanup(
@@ -180,7 +181,7 @@ test.describe('Database', () => {
           await dropTable(databaseTableName)
         }
       )
-      await browser.goto(`/project/${ref}/database/schemas?schema=public`)
+      await screen.navigate(`/project/${ref}/database/schemas?schema=public`)
 
       // Gate on the UI, not the pg-meta XHR: under the TanStack build the
       // schema is delivered via the SSR stream, so a `waitForResponse` for the
@@ -221,12 +222,12 @@ test.describe('Database', () => {
       const copyColumnNameMenuItem = screen.getByRole('menuitem', 'Copy name', { exact: false })
       await expect(copyColumnNameMenuItem).toBeVisible()
       await copyColumnNameMenuItem.press('Enter')
-      await expectClipboardValue({ browser, value: databaseColumnName, exact: true })
+      await expectClipboardValue({ context, value: databaseColumnName, exact: true })
     })
   })
 
   test.describe('Tables', () => {
-    test('actions works as expected', async ({ screen, browser, ref }) => {
+    test('actions works as expected', async ({ screen, context, ref }) => {
       const databaseTableName = 'pw_database_table_actions'
       const databaseColumnName = 'pw_database_column_actions'
       await using _ = await withSetupCleanup(
@@ -238,12 +239,12 @@ test.describe('Database', () => {
         }
       )
       const wait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=entity-types-public-'
       )
-      await browser.goto(`/project/${ref}/database/tables?schema=public`)
+      await screen.navigate(`/project/${ref}/database/tables?schema=public`)
       await wait
 
       // check new table button is present in public schema
@@ -262,7 +263,7 @@ test.describe('Database', () => {
       await screen.getByTestId('schema-selector').click()
       await screen.getByPlaceholder('Find schema...', { exact: false }).fill('auth')
       const authSchemaWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=entity-types-auth-'
@@ -279,7 +280,7 @@ test.describe('Database', () => {
       await expect(screen.getByText('mfa_factors', { exact: false })).toBeVisible()
     })
 
-    test('CRUD operations and copy works as expected', async ({ screen, browser, ref }) => {
+    test('CRUD operations and copy works as expected', async ({ screen, context, ref }) => {
       const databaseTableName = 'pw_database_table_crud_table'
       const databaseTableNameNew = 'pw_database_table_crud_new'
       const databaseTableNameUpdated = 'pw_database_table_crud_updated'
@@ -299,12 +300,12 @@ test.describe('Database', () => {
         }
       )
       const databaseLoadWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=entity-types-public-'
       )
-      await browser.goto(`/project/${ref}/database/tables?schema=public`)
+      await screen.navigate(`/project/${ref}/database/tables?schema=public`)
       // Wait for database tables to be populated
       await databaseLoadWait
 
@@ -313,7 +314,7 @@ test.describe('Database', () => {
       await expect(screen.getByRole('dialog')).toBeVisible()
       await screen.getByLabel('Name').fill(databaseTableNameNew)
       const createTableWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=table-create'
@@ -344,7 +345,7 @@ test.describe('Database', () => {
       await expect(screen.getByLabel('Name')).toHaveValue(databaseTableNameNew)
       await screen.getByLabel('Name').fill(databaseTableNameUpdated)
       const updateTableWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=table-update'
@@ -372,7 +373,7 @@ test.describe('Database', () => {
       await expect(screen.getByRole('dialog')).toBeVisible()
       await screen.getByLabel('Name', { exact: false }).fill(databaseTableNameDuplicate)
       await screen.getByLabel('Description', { exact: false }).fill('')
-      const duplicateTableWait = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=')
+      const duplicateTableWait = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=')
       await screen.getByRole('button', 'Save', { exact: false }).click()
 
       // validate table duplicate — the toBeVisible assertion below already
@@ -399,7 +400,7 @@ test.describe('Database', () => {
       await expect(screen.getByRole('dialog')).toBeVisible()
       await screen.getByRole('checkbox', 'Drop table with cascade?', { exact: false }).check()
       const deleteDuplicateWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=table-delete'
@@ -416,7 +417,7 @@ test.describe('Database', () => {
       await expect(screen.getByRole('dialog')).toBeVisible()
       await screen.getByRole('checkbox', 'Drop table with cascade?', { exact: false }).check()
       const deleteUpdatedWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=table-delete'
@@ -432,14 +433,14 @@ test.describe('Database', () => {
         .last()
         .click()
       await screen.getByRole('menuitem', 'View in Table Editor', { exact: false }).click()
-      await browser.waitForURL(/.*\/editor\/\d+/)
+      await screen.waitForURL(/.*\/editor\/\d+/)
     })
   })
 
   test.describe('Tables columns', () => {
     test('can view, create, update, delete, and filter table columns', async ({
       screen,
-      browser,
+      context,
       ref,
     }) => {
       const databaseTableName = 'pw_database_columns_table'
@@ -457,12 +458,12 @@ test.describe('Database', () => {
       )
 
       const databaseWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=entity-types-public-'
       )
-      await browser.goto(`/project/${ref}/database/tables?schema=public`)
+      await screen.navigate(`/project/${ref}/database/tables?schema=public`)
 
       // Wait for database tables to be populated
       await databaseWait
@@ -470,7 +471,7 @@ test.describe('Database', () => {
       // navigate to table columns
       const databaseRow = screen.getByRole('row', databaseTableName, { exact: false })
       await databaseRow.getByRole('link', 'View columns', { exact: false }).click()
-      await browser.waitForURL(/.*\/database\/tables\/\d+/)
+      await screen.waitForURL(/.*\/database\/tables\/\d+/)
 
       // validate and display everything correctly
       const columnDatabaseRow = screen.getByRole('row', databaseColumnName, { exact: false })
@@ -484,13 +485,13 @@ test.describe('Database', () => {
       await screen.getByText('Choose a column type...', { exact: false }).click()
       await screen.getByText('numeric').click()
       const columnCreateWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=column-create'
       )
       const columnCreateRefreshWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=table-editor-'
@@ -511,13 +512,13 @@ test.describe('Database', () => {
       await expect(screen.getByRole('dialog')).toBeVisible()
       await screen.getByLabel('name', { exact: false }).fill(databaseColumnName3)
       const columnUpdateWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=column-update'
       )
       const columnUpdateRefreshWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=table-editor-'
@@ -535,13 +536,13 @@ test.describe('Database', () => {
       await screen.getByRole('menuitem', 'Delete column', { exact: false }).click()
       await screen.getByRole('checkbox', 'Drop column with cascade?', { exact: false }).check()
       const columnDeleteWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=column-delete'
       )
       const columnDeleteRefreshWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=table-editor-'
@@ -564,14 +565,14 @@ test.describe('Database', () => {
   })
 
   test.describe('Triggers', () => {
-    test('actions works as expected', async ({ screen, browser, ref }) => {
+    test('actions works as expected', async ({ screen, context, ref }) => {
       const triggersLoadWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=triggers'
       )
-      await browser.goto(`/project/${ref}/database/triggers?schema=public`)
+      await screen.navigate(`/project/${ref}/database/triggers?schema=public`)
 
       // Wait for database triggers to be populated
       await triggersLoadWait
@@ -593,7 +594,7 @@ test.describe('Database', () => {
       await expect(screen.getByText('tr_check_filters', { exact: false })).not.toBeVisible()
     })
 
-    test('CRUD operations works as expected', async ({ screen, browser, ref }) => {
+    test('CRUD operations works as expected', async ({ screen, context, ref }) => {
       const databaseTableName = 'pw_database_trigger_table'
       const databaseColumnName = 'pw_database_column_trigger'
       const databaseTriggerName = 'pw_database_trigger'
@@ -613,12 +614,12 @@ test.describe('Database', () => {
       )
 
       const triggersCrudLoadWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=triggers'
       )
-      await browser.goto(`/project/${ref}/database/triggers?schema=public`)
+      await screen.navigate(`/project/${ref}/database/triggers?schema=public`)
 
       // Wait for database triggers to be populated
       await triggersCrudLoadWait
@@ -634,9 +635,9 @@ test.describe('Database', () => {
       await screen.getByRole('checkbox').nth(1).click()
       await screen.getByRole('checkbox').nth(2).click()
       await screen.getByRole('button', 'Choose a function to trigger', { exact: false }).click()
-      await browser.locator('p').filter({ hasText: 'subscription_check_filters' }).click()
+      await screen.locator('p').filter({ hasText: 'subscription_check_filters' }).click()
       const triggerCreateWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=trigger-create'
@@ -662,7 +663,7 @@ test.describe('Database', () => {
         .getByRole('textbox', 'Name of trigger', { exact: false })
         .fill(databaseTriggerNameUpdated)
       const triggerUpdateWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=trigger-update'
@@ -702,14 +703,14 @@ test.describe('Database', () => {
   })
 
   test.describe('Database Indexes', () => {
-    test('actions works as expected', async ({ screen, browser, ref }) => {
+    test('actions works as expected', async ({ screen, context, ref }) => {
       const indexesLoadWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=indexes-public'
       )
-      await browser.goto(`/project/${ref}/database/indexes?schema=public`)
+      await screen.navigate(`/project/${ref}/database/indexes?schema=public`)
 
       // Wait for database indexes to be populated
       await indexesLoadWait
@@ -753,7 +754,7 @@ test.describe('Database', () => {
       ).toBeVisible()
     })
 
-    test('CRUD operations works as expected', async ({ screen, browser, ref }) => {
+    test('CRUD operations works as expected', async ({ screen, context, ref }) => {
       const databaseTableName = 'pw_database_indexes_table'
       const databaseColumnName = 'pw_database_column_index'
       const databaseIndexName = 'pw_database_index'
@@ -767,8 +768,8 @@ test.describe('Database', () => {
           await dropTable(databaseTableName)
         }
       )
-      const indexWait = waitForApiResponse(browser, 'pg-meta', ref, 'query?key=indexes-public')
-      await browser.goto(`/project/${ref}/database/indexes?schema=public`)
+      const indexWait = waitForApiResponse(context, 'pg-meta', ref, 'query?key=indexes-public')
+      await screen.navigate(`/project/${ref}/database/indexes?schema=public`)
 
       // Wait for database indexes to be populated
       await indexWait
@@ -778,7 +779,7 @@ test.describe('Database', () => {
       await screen.getByRole('button', 'Select a table', { exact: false }).click()
 
       const columnsWait = waitForApiResponse(
-        browser,
+        context,
         'pg-meta',
         ref,
         `query?key=table-columns-public-${databaseTableName}`
@@ -812,7 +813,7 @@ test.describe('Database', () => {
 
       // delete the index
       await newIndexRow.getByRole('button', 'Delete index', { exact: false }).click()
-      const indexDeleteWait = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=indexes')
+      const indexDeleteWait = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=indexes')
       await screen.getByRole('button', 'Confirm delete', { exact: false }).click()
       await indexDeleteWait
       await expect(
@@ -823,14 +824,14 @@ test.describe('Database', () => {
   })
 
   test.describe('Roles', () => {
-    test('actions works as expected', async ({ screen, browser, ref }) => {
+    test('actions works as expected', async ({ screen, context, ref }) => {
       const rolesLoadWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=database-roles'
       )
-      await browser.goto(`/project/${ref}/database/roles`)
+      await screen.navigate(`/project/${ref}/database/roles`)
 
       // Wait for database roles list to be populated
       await rolesLoadWait
@@ -846,15 +847,15 @@ test.describe('Database', () => {
       await expect(screen.getByRole('button', 'authenticator', { exact: false })).not.toBeVisible()
     })
 
-    test('CRUD operations works as expected', async ({ screen, browser, ref }) => {
+    test('CRUD operations works as expected', async ({ screen, context, ref }) => {
       const databaseRoleName = 'pw_database_role'
       const databaseRolesWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=database-roles'
       )
-      await browser.goto(`/project/${ref}/database/roles`)
+      await screen.navigate(`/project/${ref}/database/roles`)
 
       // Wait for database roles to be populated
       await databaseRolesWait
@@ -883,7 +884,7 @@ test.describe('Database', () => {
       await expect(screen.getByLabel('Password')).toBeVisible()
       // e2e never reads a password field through a locator, so read only its length from the page
       const passwordLength = () =>
-        browser.evaluate(
+        screen.evaluate(
           () => document.querySelector<HTMLInputElement>('input[name="password"]')!.value.length
         )
       expect(await passwordLength()).toBe(0)
@@ -903,7 +904,7 @@ test.describe('Database', () => {
       await screen.getByRole('button', `${databaseRoleName} actions`, { exact: false }).click()
       await screen.getByRole('menuitem', 'Delete', { exact: false }).click()
       const roleDeleteWait = createApiResponseWaiter(
-        browser,
+        context,
         'pg-meta',
         ref,
         'query?key=roles-delete'
@@ -921,16 +922,16 @@ test.describe('Database', () => {
 test.describe('Database Extensions', { serial: true }, () => {
   const EXTENSION_NAME = 'pgtap'
 
-  test('can enable an extension', async ({ screen, browser, ref }) => {
+  test('can enable an extension', async ({ screen, context, ref }) => {
     await query(`DROP EXTENSION IF EXISTS ${EXTENSION_NAME} CASCADE;`)
 
     const extensionsWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=database-extensions'
     )
-    await browser.goto(`/project/${ref}/database/extensions`)
+    await screen.navigate(`/project/${ref}/database/extensions`)
     await extensionsWait
 
     await screen.getByPlaceholder('Search for an extension', { exact: false }).fill(EXTENSION_NAME)
@@ -952,13 +953,13 @@ test.describe('Database Extensions', { serial: true }, () => {
     ).toHaveText('extensions')
 
     const enableWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=extension-create'
     )
     const refetchWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=database-extensions'
@@ -978,14 +979,14 @@ test.describe('Database Extensions', { serial: true }, () => {
     ).toBeChecked()
   })
 
-  test('can disable an extension', async ({ screen, browser, ref }) => {
+  test('can disable an extension', async ({ screen, context, ref }) => {
     const extensionsWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=database-extensions'
     )
-    await browser.goto(`/project/${ref}/database/extensions`)
+    await screen.navigate(`/project/${ref}/database/extensions`)
     await extensionsWait
 
     await screen.getByPlaceholder('Search for an extension', { exact: false }).fill(EXTENSION_NAME)
@@ -1003,13 +1004,13 @@ test.describe('Database Extensions', { serial: true }, () => {
     ).toBeVisible()
 
     const disableWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       `query?key=extension-delete-${EXTENSION_NAME}`
     )
     const refetchWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=database-extensions'
@@ -1031,7 +1032,7 @@ test.describe('Database Extensions', { serial: true }, () => {
 
   test('shows the fixed default schema for extensions that require one', async ({
     screen,
-    browser,
+    context,
     ref,
   }) => {
     const FIXED_SCHEMA_EXTENSION = 'pgmq'
@@ -1040,12 +1041,12 @@ test.describe('Database Extensions', { serial: true }, () => {
     await query(`DROP EXTENSION IF EXISTS ${FIXED_SCHEMA_EXTENSION} CASCADE;`)
 
     const extensionsWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=database-extensions'
     )
-    await browser.goto(`/project/${ref}/database/extensions`)
+    await screen.navigate(`/project/${ref}/database/extensions`)
     await extensionsWait
 
     await screen
@@ -1078,10 +1079,12 @@ test.describe('Database Extensions', { serial: true }, () => {
 })
 
 test.describe('Database Enumerated Types', () => {
-  test('actions works as expected', async ({ screen, browser, ref }) => {
+  test('actions works as expected', async ({ screen, ref }) => {
     // Wait for database enumerated types to be populated
     // await waitForApiResponse(page, 'pg-meta', ref, 'query?key=schemas')
-    await browser.goto(`/project/${ref}/database/types?schema=public`, { waitUntil: 'networkidle' })
+    await screen.navigate(`/project/${ref}/database/types?schema=public`, {
+      waitUntil: 'networkidle',
+    })
 
     // create new type button exists in public schema
     await expect(screen.getByRole('button', 'Create type', { exact: false })).toBeVisible()
@@ -1102,7 +1105,7 @@ test.describe('Database Enumerated Types', () => {
     await expect(screen.getByText('code_challenge_method', { exact: false })).toBeVisible()
   })
 
-  test('CRUD operations works as expected', async ({ screen, browser, ref }) => {
+  test('CRUD operations works as expected', async ({ screen, context, ref }) => {
     const databaseEnumName = 'pw_database_enum'
     const databaseEnumValue1Name = 'pw_database_value1'
     const databaseEnumValue2Name = 'pw_database_value2'
@@ -1129,7 +1132,9 @@ test.describe('Database Enumerated Types', () => {
       }
     )
 
-    await browser.goto(`/project/${ref}/database/types?schema=public`, { waitUntil: 'networkidle' })
+    await screen.navigate(`/project/${ref}/database/types?schema=public`, {
+      waitUntil: 'networkidle',
+    })
 
     // if enum exists, delete it.
     if ((await screen.getByRole('cell', databaseEnumName).count()) > 0) {
@@ -1149,10 +1154,10 @@ test.describe('Database Enumerated Types', () => {
     await screen.getByRole('button', 'Create type', { exact: false }).click()
     await screen.getByRole('textbox', 'Name', { exact: false }).fill(databaseEnumName)
     await screen.getByRole('button', 'Create type', { exact: false }).click()
-    await browser.locator('input[name="values.0.value"]').fill(databaseEnumValue1Name)
+    await screen.locator('input[name="values.0.value"]').fill(databaseEnumValue1Name)
     await screen.getByRole('button', 'Add value', { exact: false }).click()
-    await browser.locator('input[name="values.1.value"]').fill(databaseEnumValue2Name)
-    const enumCreateWait = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=types')
+    await screen.locator('input[name="values.1.value"]').fill(databaseEnumValue2Name)
+    const enumCreateWait = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=types')
     await screen.getByRole('button', 'Create type', { exact: false }).click()
 
     // Wait for enum response to be completed and validate it
@@ -1165,7 +1170,7 @@ test.describe('Database Enumerated Types', () => {
     await enumRow.getByRole('button').click()
     await screen.getByRole('menuitem', 'Edit type', { exact: false }).click()
     await screen.getByRole('button', 'Add value', { exact: false }).click()
-    await browser.locator('input[name="values.2.updatedValue"]').fill(databaseEnumValue3Name)
+    await screen.locator('input[name="values.2.updatedValue"]').fill(databaseEnumValue3Name)
     await screen.getByRole('button', 'Update type', { exact: false }).click()
     const updatedEnumRow = screen.getByRole('row', `${databaseEnumName}`, { exact: false })
     await expect(updatedEnumRow).toContainText(
@@ -1185,10 +1190,10 @@ test.describe('Database Enumerated Types', () => {
 
     await screen.getByRole('button', 'Create type', { exact: false }).click()
     await screen.getByRole('textbox', 'Name', { exact: false }).fill(quotedEnumName)
-    await browser.locator('input[name="values.0.value"]').fill(quotedEnumValue1Name)
+    await screen.locator('input[name="values.0.value"]').fill(quotedEnumValue1Name)
     await screen.getByRole('button', 'Add value', { exact: false }).click()
-    await browser.locator('input[name="values.1.value"]').fill(quotedEnumValue2Name)
-    const quotedEnumCreateWait = createApiResponseWaiter(browser, 'pg-meta', ref, 'query?key=types')
+    await screen.locator('input[name="values.1.value"]').fill(quotedEnumValue2Name)
+    const quotedEnumCreateWait = createApiResponseWaiter(context, 'pg-meta', ref, 'query?key=types')
     await screen.getByRole('button', 'Create type', { exact: false }).click()
 
     await quotedEnumCreateWait
@@ -1200,7 +1205,7 @@ test.describe('Database Enumerated Types', () => {
     await screen.getByRole('menuitem', 'Edit type', { exact: false }).click()
     await screen.getByRole('textbox', 'Name', { exact: false }).fill(updatedQuotedEnumName)
     await screen.getByRole('button', 'Add value', { exact: false }).click()
-    await browser.locator('input[name="values.2.updatedValue"]').fill(quotedEnumValue3Name)
+    await screen.locator('input[name="values.2.updatedValue"]').fill(quotedEnumValue3Name)
     await screen.getByRole('button', 'Update type', { exact: false }).click()
     const updatedQuotedEnumRow = screen.getByRole('row', `${updatedQuotedEnumName}`, {
       exact: false,
@@ -1223,9 +1228,9 @@ test.describe('Database Enumerated Types', () => {
 })
 
 test.describe('Database Functions', () => {
-  test('actions works as expected', async ({ screen, browser, ref }) => {
+  test('actions works as expected', async ({ screen, ref }) => {
     // Wait for database functions to be populated
-    await browser.goto(`/project/${ref}/database/functions?schema=public`, {
+    await screen.navigate(`/project/${ref}/database/functions?schema=public`, {
       waitUntil: 'networkidle',
     })
 
@@ -1248,7 +1253,7 @@ test.describe('Database Functions', () => {
     await expect(screen.getByText('jwt', { exact: false })).not.toBeVisible()
   })
 
-  test('CRUD operations works as expected', async ({ screen, browser, ref }) => {
+  test('CRUD operations works as expected', async ({ screen, context, ref }) => {
     const databaseFunctionName = 'pw_database_function'
     const databaseFunctionNameUpdated = 'pw_database_function_updated'
 
@@ -1263,7 +1268,7 @@ test.describe('Database Functions', () => {
     )
 
     // Wait for database functions to be populated
-    await browser.goto(`/project/${ref}/database/functions?schema=public`, {
+    await screen.navigate(`/project/${ref}/database/functions?schema=public`, {
       waitUntil: 'networkidle',
     })
 
@@ -1272,18 +1277,18 @@ test.describe('Database Functions', () => {
     await screen
       .getByRole('textbox', 'Name of function', { exact: false })
       .fill(databaseFunctionName)
-    const editor = browser.locator('.view-lines')
+    const editor = screen.locator('.view-lines')
     await editor.click()
-    await browser.keyboard.type(`BEGIN\nEND;`)
-    await expect(browser.locator('.view-lines')).toHaveText(`BEGIN END;`)
+    await screen.keyboard.type(`BEGIN\nEND;`)
+    await expect(screen.locator('.view-lines')).toHaveText(`BEGIN END;`)
     const functionCreateWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=functions-create'
     )
     const functionCreateRefreshWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=database-functions'
@@ -1309,7 +1314,7 @@ test.describe('Database Functions', () => {
       .getByRole('textbox', 'Name of function', { exact: false })
       .fill(databaseFunctionNameUpdated)
     const functionUpdateWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=functions-update'
@@ -1338,7 +1343,7 @@ test.describe('Database Functions', () => {
       .getByPlaceholder('Type in name of function', { exact: false })
       .fill(databaseFunctionNameUpdated)
     const functionDeleteWait = createApiResponseWaiter(
-      browser,
+      context,
       'pg-meta',
       ref,
       'query?key=functions-delete'

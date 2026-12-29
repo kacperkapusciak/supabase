@@ -6,7 +6,7 @@ import { query } from '../utils/db/client.js'
 import { test, withSetupCleanup } from './support/test.ts'
 
 test.describe('Stripe', { serial: env.IS_PLATFORM }, () => {
-  test('can create a stripe wrapper with schema', async ({ screen, browser, request, ref }) => {
+  test('can create a stripe wrapper with schema', async ({ screen, request, ref }) => {
     const wrapperName = 'stripe_schema'
     const schemaName = 'stripe'
 
@@ -33,7 +33,7 @@ test.describe('Stripe', { serial: env.IS_PLATFORM }, () => {
         )
       }
     )
-    await browser.goto(`/project/${ref}/integrations/stripe_wrapper/overview`)
+    await screen.navigate(`/project/${ref}/integrations/stripe_wrapper/overview`)
     await screen.getByRole('link', 'Add new wrapper', { exact: false }).click()
 
     await screen.getByRole('textbox', 'Server Name', { exact: false }).fill(wrapperName)
@@ -50,7 +50,7 @@ test.describe('Stripe', { serial: env.IS_PLATFORM }, () => {
     ).toBeVisible()
   })
 
-  test('can create a stripe wrapper with tables', async ({ screen, browser, request, ref }) => {
+  test('can create a stripe wrapper with tables', async ({ screen, request, ref }) => {
     const wrapperName = 'stripe_tables'
     const tableName = 'stripe_accounts'
 
@@ -77,7 +77,7 @@ test.describe('Stripe', { serial: env.IS_PLATFORM }, () => {
         )
       }
     )
-    await browser.goto(`/project/${ref}/integrations/stripe_wrapper/overview`)
+    await screen.navigate(`/project/${ref}/integrations/stripe_wrapper/overview`)
     await screen.getByRole('link', 'Add new wrapper', { exact: false }).click()
 
     await screen.getByRole('textbox', 'Server Name', { exact: false }).fill(wrapperName)
@@ -95,7 +95,7 @@ test.describe('Stripe', { serial: env.IS_PLATFORM }, () => {
 })
 
 test.describe('S3 Wrapper', { serial: env.IS_PLATFORM }, () => {
-  test('can create an S3 wrapper', async ({ screen, browser, request, ref }) => {
+  test('can create an S3 wrapper', async ({ screen, request, ref }) => {
     const wrapperName = 'test_s3_wrapper'
     const tableName = 'test_s3_wrapper_table'
     await using _ = await withSetupCleanup(
@@ -122,7 +122,7 @@ test.describe('S3 Wrapper', { serial: env.IS_PLATFORM }, () => {
         )
       }
     )
-    await browser.goto(`/project/${ref}/integrations/s3_wrapper/overview`)
+    await screen.navigate(`/project/${ref}/integrations/s3_wrapper/overview`)
     await screen.getByRole('link', 'Add new wrapper', { exact: false }).click()
 
     await screen.getByRole('textbox', 'Server Name', { exact: false }).fill(wrapperName)

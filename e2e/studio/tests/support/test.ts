@@ -1,20 +1,20 @@
-import type { APIRequest, Screen } from 'e2e'
-import { test as base, type Browser } from '@e2e-dev/web'
+import type { APIRequest } from 'e2e'
+import { test as base, type WebContext, type WebScreen } from '@e2e-dev/web'
 
 import { env } from '../../env.config.js'
 
-type WebFixtures = { screen: Screen; browser: Browser; request: APIRequest }
+type WebFixtures = { screen: WebScreen; context: WebContext; request: APIRequest }
 
-/** The fixtures a helper needs, `screen` and `browser` unless it says otherwise. */
-export type Web<Names extends keyof WebFixtures = 'screen' | 'browser'> = Pick<WebFixtures, Names>
+/** The fixtures a helper needs, `screen` and `context` unless it says otherwise. */
+export type Web<Names extends keyof WebFixtures = 'screen' | 'context'> = Pick<WebFixtures, Names>
 
 export const test = base.extend<{ ref: string; dismissedQueueBanner: void }>({
   ref: async ({}, use) => {
     await use(env.PROJECT_REF ?? 'default')
   },
   dismissedQueueBanner: [
-    async ({ browser, ref }, use) => {
-      await browser.addInitScript((ref: string) => {
+    async ({ context, ref }, use) => {
+      await context.addInitScript((ref: string) => {
         localStorage.setItem(
           `table-editor-queue-operations-banner-dismissed-${ref}`,
           JSON.stringify(true)

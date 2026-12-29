@@ -1,24 +1,24 @@
 import { setTimeout } from 'node:timers/promises'
-import type { Browser, PageResponse } from '@e2e-dev/web'
+import type { WebContext, PageResponse } from '@e2e-dev/web'
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /**
  * Waits for a API response for a specific endpoint before continuing the test.
- * @param browser - the browser
+ * @param context - the browser context
  * @param basePath - Base path of API endpoint to wait for (e.g. 'pg-meta', 'platform/projects', etc.)
  * @param ref - Project reference
  * @param action - Action path of API endpoint to wait for (e.g. 'types', 'triggers', 'content', etc.)
  * @param options - Optional object which checks more scenarios
  */
 export async function waitForApiResponse(
-  browser: Browser,
+  context: WebContext,
   basePath: string,
   ref: string,
   action: string,
   options?: Options
 ): Promise<void> {
-  return createApiResponseWaiter(browser, basePath, ref, action, options)
+  return createApiResponseWaiter(context, basePath, ref, action, options)
 }
 
 function buildUrlMatcher(basePath: string, ref: string, action: string, method?: HttpMethod) {
@@ -59,7 +59,7 @@ function buildUrlMatcher(basePath: string, ref: string, action: string, method?:
  *   await wait
  */
 export function createApiResponseWaiter(
-  browser: Browser,
+  context: WebContext,
   basePath: string,
   ref: string,
   action: string,
@@ -67,7 +67,7 @@ export function createApiResponseWaiter(
 ): Promise<void> {
   const matcher = buildUrlMatcher(basePath, ref, action, options?.method)
 
-  return browser
+  return context
     .waitForResponse(matcher, { timeout: options?.timeout ?? 30_000 })
     .then(() => {})
     .catch((error) => {
@@ -95,19 +95,19 @@ type Options = {
   fallbackWaitMs?: number
 }
 
-export async function waitForTableToLoad(browser: Browser, ref: string, schema?: string) {
+export async function waitForTableToLoad(context: WebContext, ref: string, schema?: string) {
   const tableSchema = schema || 'public'
-  return await waitForApiResponse(browser, 'pg-meta', ref, `query?key=entity-types-${tableSchema}-`)
+  return await waitForApiResponse(context, 'pg-meta', ref, `query?key=entity-types-${tableSchema}-`)
 }
 
-export async function waitForGridDataToLoad(browser: Browser, ref: string) {
-  return await waitForApiResponse(browser, 'pg-meta', ref, 'query?key=table-rows-')
+export async function waitForGridDataToLoad(context: WebContext, ref: string) {
+  return await waitForApiResponse(context, 'pg-meta', ref, 'query?key=table-rows-')
 }
 
-export async function waitForDatabaseToLoad(browser: Browser, ref: string, schema?: string) {
+export async function waitForDatabaseToLoad(context: WebContext, ref: string, schema?: string) {
   const databaseSchema = schema || 'public'
   return await waitForApiResponse(
-    browser,
+    context,
     'pg-meta',
     ref,
     `query?key=entity-types-${databaseSchema}-`
@@ -115,12 +115,12 @@ export async function waitForDatabaseToLoad(browser: Browser, ref: string, schem
 }
 
 export async function waitForSchemaVisualizerToLoad(
-  browser: Browser,
+  context: WebContext,
   ref: string,
   schema?: string
 ) {
   return await waitForApiResponse(
-    browser,
+    context,
     'pg-meta',
     ref,
     `query?key=project:default-schema:${schema ?? 'public'}-infinite_tables`

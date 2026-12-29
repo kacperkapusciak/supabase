@@ -11,5 +11,5 @@ export const queryAsAdmin = async <Row = unknown>(
 ): Promise<Row[]> => {
   const response = await request.post(`/api/platform/pg-meta/${ref}/query`, { json: { query } })
   expect(response).toBeOK()
-  return response.json<Row[]>()
+  return response.json() as Promise<Row[]>
 }
