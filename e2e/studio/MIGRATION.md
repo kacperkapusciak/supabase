@@ -32,6 +32,8 @@ nightly it is ported and type-checked, but has not run.
 
 In 36 more full runs, with 3 workers and no retries, three tests failed once each: `table-editor-key-saves` (self-referencing
 foreign key), `database` (triggers CRUD) and `rls-policies` (UPDATE policy). They were not investigated.
+A run with video on had two more: `queue-table-operations` (newly added row is preserved) and `rls-policies` (cancel policy
+creation). Both passed when rerun.
 
 Planted defect (on 0.26.1): with masking removed from `DefaultFormatter.tsx`, both suites failed the same two
 tests in `table-editor-sensitive-data`.
